@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+import re
 from typing import Dict
 
 LANGS = ("en", "ta")
@@ -218,8 +219,12 @@ def smallcaps(text: str) -> str:
     return text.translate(_SC)
 
 
-def is_button_key(key: str) -> bool:
-    return key.startswith("btn_") or key == "open_private"
+_SKIP = re.compile(r"(<[^>]*>|&#?\w+;|\{[^}]*\})")   # HTML tags, entities and {placeholders} must stay untouched
+
+
+def smallcaps_markup(text: str) -> str:
+    """Small caps for the readable text only: tags like <b>, entities like &lt; and {name} placeholders are kept."""
+    return "".join(part if i % 2 else smallcaps(part) for i, part in enumerate(_SKIP.split(text)))
 
 
 def norm_lang(lang: str | None) -> str:
@@ -228,9 +233,9 @@ def norm_lang(lang: str | None) -> str:
 
 def t(lang: str, key: str, **kw) -> str:
     text = TABLE[norm_lang(lang)].get(key) or EN[key]
-    text = text.format(**kw) if kw else text
-    return text
+    text = smallcaps_markup(text)            # every text and button is small caps; typed names are inserted as typed
+    return text.format(**kw) if kw else text
 
 
 def quote(lang: str, rng: random.Random | None = None) -> str:
-    return (rng or random).choice(QUOTES[norm_lang(lang)])
+    return smallcaps((rng or random).choice(QUOTES[norm_lang(lang)]))
