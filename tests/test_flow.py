@@ -54,6 +54,13 @@ def labels(markup):
 
 
 class Flow(unittest.TestCase):
+
+    def assertIn(self, needle, haystack, msg=None):
+        """Texts are shown in small caps, so a plain-English needle also matches its small-caps form."""
+        from flames_bot.strings import smallcaps_markup as smallcaps
+        if isinstance(needle, str) and isinstance(haystack, str) and needle not in haystack:
+            needle = smallcaps(needle)
+        super().assertIn(needle, haystack, msg)
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db = Database(os.path.join(self.tmp.name, "t.db"))
@@ -110,18 +117,18 @@ class Flow(unittest.TestCase):
         s = self.bot.sent[0]
         self.assertEqual(s["kind"], "animation")                       # an animated anime scene, not plain text
         self.assertIn("Hey", s["caption"])
-        self.assertIn("FLAMES love calculator", s["caption"])
-        self.assertIn("Click on the help button for more info", s["caption"])
+        self.assertIn("ꜰʟᴀᴍᴇꜱ ʟᴏᴠᴇ ᴄᴀʟᴄᴜʟᴀᴛᴏʀ", s["caption"])
+        self.assertIn("ᴄʟɪᴄᴋ ᴏɴ ᴛʜᴇ ʜᴇʟᴘ ʙᴜᴛᴛᴏɴ", s["caption"])
         got = labels(s["markup"])
         self.assertEqual(got[-2:], [t("en", "btn_play"), t("en", "btn_help")])   # Play (blue) + Help, plain-case labels
-        self.assertEqual(t("en", "btn_play"), "Play FLAMES")
+        self.assertEqual(t("en", "btn_play"), "ᴘʟᴀʏ ꜰʟᴀᴍᴇꜱ")
         self.assertLessEqual(len(got), 3)                                # (+ "Add me to your group" when the bot has a username)
 
     def test_full_game_english(self):
         self.start()
         self.press("go:play")
         self.assertIn("Enter the First Person Name", self.last()["caption"])
-        self.assertIn("Cancel", labels(self.last()["markup"]))
+        self.assertIn("ᴄᴀɴᴄᴇʟ", labels(self.last()["markup"]))
         m = self.say("Surya")
         m.delete.assert_awaited()                                        # user's message is tidied away
         self.assertIn("Enter the Second Person Name", self.last()["caption"])
@@ -132,7 +139,7 @@ class Flow(unittest.TestCase):
         for want in ("FLAMES RESULT", "SURYA", "PRIYA", "ENEMIES", "Compatibility"):
             self.assertIn(want, cap)
         self.assertEqual(final["media"].media.input_file_content, CARD[0])     # the generated result card is what is shown
-        self.assertEqual(labels(final["markup"]), ["Try Again", "Share Result", "Home"])
+        self.assertEqual(labels(final["markup"]), ["ᴛʀʏ ᴀɢᴀɪɴ", "ꜱʜᴀʀᴇ ʀᴇꜱᴜʟᴛ", "ʜᴏᴍᴇ"])
         share = final["markup"].inline_keyboard[0][1].url
         self.assertTrue(share.startswith("https://t.me/share/url?url=https%3A%2F%2Ft.me%2FFlamesLoveBot&text="))
         self.assertEqual(self.db.recent(7)[0][:3], ("SURYA", "PRIYA", "E"))
@@ -157,7 +164,7 @@ class Flow(unittest.TestCase):
         self.start(); self.press("go:play"); self.say("Anu")
         self.press("go:cancel")
         self.assertNotIn("state", self.user_data)
-        self.assertIn("FLAMES love calculator", self.last()["caption"])
+        self.assertIn("ꜰʟᴀᴍᴇꜱ ʟᴏᴠᴇ ᴄᴀʟᴄᴜʟᴀᴛᴏʀ", self.last()["caption"])
         self.press("go:play"); q = self.press("go:reset")   # reset is no longer on the menu but the handler still works
         q.answer.assert_awaited()
         self.assertIn("All reset", self.last()["caption"])
@@ -166,7 +173,7 @@ class Flow(unittest.TestCase):
         self.start()
         self.say("hello")
         self.assertIn("Tap", self.bot.sent[-1]["caption"])
-        self.assertIn("Play FLAMES", labels(self.bot.sent[-1]["markup"]))
+        self.assertIn("ᴘʟᴀʏ ꜰʟᴀᴍᴇꜱ", labels(self.bot.sent[-1]["markup"]))
 
     def test_tamil_language_switch(self):
         self.start()
@@ -196,9 +203,10 @@ class Flow(unittest.TestCase):
         self.start()
         self.press("go:daily")
         self.assertIn("Daily FLAMES Challenge", self.last()["caption"])
-        self.assertEqual(len([l for l in labels(self.last()["markup"]) if l[0] in "FLAMES" and len(l) > 2]), 6)
+        self.assertEqual(len([l for l in labels(self.last()["markup"]) if l[0] in "ꜰʟᴀᴍᴇꜱ" and len(l) > 2]), 6)
         self.press("guess:F")
-        self.assertTrue("Correct" in self.bot.ui[-1]["caption"] or "Not this time" in self.bot.ui[-1]["caption"])
+        cap = self.bot.ui[-1]["caption"]
+        self.assertTrue(any(w in cap for w in ("ᴄᴏʀʀᴇᴄᴛ", "ɴᴏᴛ ᴛʜɪꜱ ᴛɪᴍᴇ")))
         self.assertEqual(self.db.stats(7)["streak"], 1)
         self.press("go:daily")
         self.assertIn("already played", self.last()["caption"])
@@ -209,12 +217,12 @@ class Flow(unittest.TestCase):
         self.start()
         self.press("go:how")
         self.assertIn("How to Play FLAMES", self.last()["caption"])
-        self.assertIn("Back", labels(self.last()["markup"]))
-        self.assertIn("Random Couple", labels(self.last()["markup"]))
+        self.assertIn("ʙᴀᴄᴋ", labels(self.last()["markup"]))
+        self.assertIn("ʀᴀɴᴅᴏᴍ ᴄᴏᴜᴘʟᴇ", labels(self.last()["markup"]))
         self.press("go:about")
         self.assertIn("Games played so far", self.last()["caption"])
         self.press("go:home")
-        self.assertIn("FLAMES love calculator", self.last()["caption"])
+        self.assertIn("ꜰʟᴀᴍᴇꜱ ʟᴏᴠᴇ ᴄᴀʟᴄᴜʟᴀᴛᴏʀ", self.last()["caption"])
 
     def test_groups_are_redirected_to_private(self):
         msg = self.start(type_=ChatType.SUPERGROUP)
@@ -226,7 +234,7 @@ class Flow(unittest.TestCase):
         deps.limiter = RateLimiter(burst=4, window=10, mute=30, min_gap=0, game_gap=0)
         self.start()
         answers = [self.press("go:how") for _ in range(8)]
-        self.assertTrue(any("Too many requests" in str(c.args) for q in answers for c in q.answer.await_args_list))
+        self.assertTrue(any("ᴛᴏᴏ ᴍᴀɴʏ ʀᴇǫᴜᴇꜱᴛꜱ" in str(c.args) for q in answers for c in q.answer.await_args_list))
 
     def test_game_cooldown(self):
         deps = self.bot_data["deps"]
