@@ -14,19 +14,16 @@ CATEGORIES = {  # letter -> emoji
 EN: Dict[str, str] = {
     # ---- home
     "welcome": (
-        "<code>╭─────────────────────────╮\n│  F · L · A · M · E · S  │\n╰─────────────────────────╯</code>\n\n"
-        "💘 <b>LOVE CALCULATOR</b> 💘\n"
-        "<i>two names · one destiny</i>\n\n"
-        "👫 Friends  ❤️ Lovers  💗 Affection\n"
-        "💍 Marriage  😈 Enemies  🫂 Siblings\n\n"
-        "✨ Type any two names and let the stars decide.\n"
-        "👇 Choose your move"
+        "Hey <b>{name}</b> • &lt;3 🌷\n\n"
+        "I'm your ⚡ fast and fun <b>FLAMES love calculator</b> 💘\n\n"
+        "Enter any two names 💞 and discover their connection in seconds.\n\n"
+        "👇 <b>Click on the help button for more info</b>"
     ),
-    "btn_play": "💖 PLAY FLAMES", "btn_how": "📖 HOW TO PLAY", "btn_about": "💌 ABOUT BOT", "btn_reset": "🔄 RESET",
-    "btn_random": "🎲 RANDOM COUPLE", "btn_daily": "🌅 DAILY CHALLENGE", "btn_stats": "📊 MY STATS",
-    "btn_recent": "🕘 RECENT", "btn_lang": "🌐 LANGUAGE", "btn_back": "⬅️ BACK", "btn_home": "🏠 HOME",
-    "btn_cancel": "❌ CANCEL", "btn_again": "🔄 TRY AGAIN", "btn_share": "📤 SHARE RESULT",
-    "btn_delete": "🗑 DELETE MY DATA",
+    "btn_play": "Play FLAMES", "btn_how": "How to Play", "btn_about": "About Bot", "btn_reset": "Reset",
+    "btn_random": "Random Couple", "btn_daily": "Daily Challenge", "btn_stats": "My Stats",
+    "btn_recent": "Recent", "btn_lang": "Language", "btn_back": "Back", "btn_home": "Home",
+    "btn_cancel": "Cancel", "btn_again": "Try Again", "btn_share": "Share Result",
+    "btn_delete": "Delete My Data", "btn_help": "Help", "btn_group": "Add me to your group",
     # ---- input
     "ask_first": "💗 <b>Enter the First Person Name</b>\n\n<i>Just type a name and send it.</i>",
     "ask_second": "💕 <b>Enter the Second Person Name</b>\n\n✅ First name: <b>{n1}</b>",
@@ -53,14 +50,13 @@ EN: Dict[str, str] = {
     # ---- pages
     "how": (
         "📖 <b>How to Play FLAMES</b>\n\n"
-        "1️⃣ Tap <b>PLAY FLAMES</b>, then send the first name and the second name.\n"
-        "2️⃣ Letters that appear in <b>both</b> names are crossed out, one for one.\n"
-        "3️⃣ Count the letters that are left (say <b>5</b>).\n"
-        "4️⃣ Count that number round <b>F-L-A-M-E-S</b>, strike the letter you land on and carry on "
-        "from the next one, until a single letter is left.\n\n"
+        "1️⃣ Tap <b>Play FLAMES</b> and send two names.\n"
+        "2️⃣ Letters in <b>both</b> names are crossed out, one for one.\n"
+        "3️⃣ Count the letters left, round <b>F-L-A-M-E-S</b>, and strike the letter you land on.\n"
+        "4️⃣ Carry on until a single letter is left.\n\n"
         "<b>F</b> Friends 👫  <b>L</b> Lovers ❤️  <b>A</b> Affection 💗\n"
         "<b>M</b> Marriage 💍  <b>E</b> Enemies 😈  <b>S</b> Siblings 🫂\n\n"
-        "💡 Capital or small letters don't matter. It's just for fun!"
+        "👇 <b>Pick an option below</b>"
     ),
     "about": (
         "💌 <b>About FLAMES Love Calculator</b>\n\n"
@@ -106,19 +102,17 @@ EN: Dict[str, str] = {
 
 TA: Dict[str, str] = {
     "welcome": (
-        "<code>╭─────────────────────────╮\n│  F · L · A · M · E · S  │\n╰─────────────────────────╯</code>\n\n"
-        "💘 <b>காதல் கால்குலேட்டர்</b> 💘\n"
-        "<i>இரு பெயர்கள் · ஒரே விதி</i>\n\n"
-        "👫 நண்பர்கள்  ❤️ காதலர்கள்  💗 பாசம்\n"
-        "💍 திருமணம்  😈 எதிரிகள்  🫂 உடன்பிறப்புகள்\n\n"
-        "✨ ஏதேனும் இரு பெயர்களை டைப் செய்யுங்கள், நட்சத்திரங்கள் முடிவு சொல்லும்.\n"
-        "👇 தேர்ந்தெடுங்கள்"
+        "ஹே <b>{name}</b> • &lt;3 🌷\n\n"
+        "நான் உங்கள் ⚡ வேகமான, வேடிக்கையான <b>FLAMES காதல் கால்குலேட்டர்</b> 💘\n\n"
+        "ஏதேனும் இரு பெயர்களை டைப் செய்யுங்கள் 💞 நொடியில் அவர்களின் பந்தத்தைக் காணுங்கள்.\n\n"
+        "👇 <b>மேலும் அறிய உதவி பட்டனை அழுத்துங்கள்</b>"
     ),
-    "btn_play": "💖 FLAMES விளையாடு", "btn_how": "📖 எப்படி விளையாடுவது", "btn_about": "💌 பாட் பற்றி",
-    "btn_reset": "🔄 ரீசெட்", "btn_random": "🎲 ரேண்டம் ஜோடி", "btn_daily": "🌅 தினசரி சவால்",
-    "btn_stats": "📊 என் புள்ளிவிவரம்", "btn_recent": "🕘 சமீபத்தியவை", "btn_lang": "🌐 மொழி",
-    "btn_back": "⬅️ பின்செல்", "btn_home": "🏠 முகப்பு", "btn_cancel": "❌ ரத்து", "btn_again": "🔄 மீண்டும் முயற்சி",
-    "btn_share": "📤 முடிவைப் பகிர்", "btn_delete": "🗑 என் தரவை நீக்கு",
+    "btn_play": "FLAMES விளையாடு", "btn_how": "எப்படி விளையாடுவது", "btn_about": "பாட் பற்றி",
+    "btn_reset": "ரீசெட்", "btn_random": "ரேண்டம் ஜோடி", "btn_daily": "தினசரி சவால்",
+    "btn_stats": "என் புள்ளிவிவரம்", "btn_recent": "சமீபத்தியவை", "btn_lang": "மொழி",
+    "btn_back": "பின்செல்", "btn_home": "முகப்பு", "btn_cancel": "ரத்து", "btn_again": "மீண்டும் முயற்சி",
+    "btn_share": "முடிவைப் பகிர்", "btn_delete": "என் தரவை நீக்கு", "btn_help": "உதவி",
+    "btn_group": "என்னை உங்கள் குழுவில் சேர்க்கவும்",
     "ask_first": "💗 <b>முதல் நபரின் பெயரை உள்ளிடவும்</b>\n\n<i>பெயரை டைப் செய்து அனுப்புங்கள்.</i>",
     "ask_second": "💕 <b>இரண்டாவது நபரின் பெயரை உள்ளிடவும்</b>\n\n✅ முதல் பெயர்: <b>{n1}</b>",
     "err_empty": "😅 எதுவும் இல்லையே! எழுத்துகளால் ஒரு பெயரை டைப் செய்யுங்கள்.",
@@ -140,14 +134,13 @@ TA: Dict[str, str] = {
     "share_text": "💕 FLAMES: {n1} + {n2} = {cat} {emoji} ({pct}%)! உங்களுடையதை முயற்சிக்கவும் 👉",
     "how": (
         "📖 <b>FLAMES விளையாடுவது எப்படி</b>\n\n"
-        "1️⃣ <b>FLAMES விளையாடு</b> என்பதை அழுத்தி, முதல் பெயரையும் பின் இரண்டாம் பெயரையும் அனுப்புங்கள்.\n"
+        "1️⃣ <b>FLAMES விளையாடு</b> அழுத்தி இரு பெயர்களை அனுப்புங்கள்.\n"
         "2️⃣ இரு பெயர்களிலும் உள்ள ஒரே எழுத்துகள் ஒன்றுக்கு ஒன்று நீக்கப்படும்.\n"
-        "3️⃣ மீதமுள்ள எழுத்துகளை எண்ணுங்கள் (எ.கா. <b>5</b>).\n"
-        "4️⃣ <b>F-L-A-M-E-S</b> வரிசையில் அந்த எண்ணை எண்ணி, வரும் எழுத்தை நீக்கி, அடுத்த எழுத்திலிருந்து "
-        "தொடருங்கள்; ஒரே எழுத்து மிஞ்சும் வரை.\n\n"
+        "3️⃣ மீதமுள்ள எழுத்துகளை எண்ணி, <b>F-L-A-M-E-S</b> வரிசையில் வரும் எழுத்தை நீக்குங்கள்.\n"
+        "4️⃣ ஒரே எழுத்து மிஞ்சும் வரை தொடருங்கள்.\n\n"
         "<b>F</b> நண்பர்கள் 👫  <b>L</b> காதலர்கள் ❤️  <b>A</b> பாசம் 💗\n"
         "<b>M</b> திருமணம் 💍  <b>E</b> எதிரிகள் 😈  <b>S</b> உடன்பிறப்புகள் 🫂\n\n"
-        "💡 இது வெறும் வேடிக்கைக்காக மட்டுமே!"
+        "👇 <b>கீழே ஒரு விருப்பத்தைத் தேர்ந்தெடுங்கள்</b>"
     ),
     "about": (
         "💌 <b>FLAMES லவ் கால்குலேட்டர் பற்றி</b>\n\n"
@@ -236,7 +229,7 @@ def norm_lang(lang: str | None) -> str:
 def t(lang: str, key: str, **kw) -> str:
     text = TABLE[norm_lang(lang)].get(key) or EN[key]
     text = text.format(**kw) if kw else text
-    return smallcaps(text) if is_button_key(key) else text
+    return text
 
 
 def quote(lang: str, rng: random.Random | None = None) -> str:
