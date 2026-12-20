@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote as urlquote
 
-from telegram import InlineKeyboardButton as B
+from telegram import InlineKeyboardButton as _B
 from telegram import InlineKeyboardMarkup as M
 from telegram import Update
 from telegram.constants import ChatType
@@ -28,7 +28,7 @@ from .data import DAILY_PAIRS, RANDOM_NAMES
 from .db import AsyncDB, today
 from .ratelimit import RateLimiter
 from .screens import Screens
-from .strings import CATEGORIES, norm_lang, quote, smallcaps, t
+from .strings import CATEGORIES, norm_lang, quote, t
 
 log = logging.getLogger(__name__)
 STATE_TTL = 15 * 60
@@ -54,30 +54,46 @@ def esc(s: str) -> str:
     return html.escape(s, quote=False)
 
 
-def hrow(offset: int = 0) -> str:
-    """Rainbow row of the ten heart colours, rotated by the clock so screens differ over time."""
-    return H.row(int(time.time() / 1.2) + offset)
-
-
 # ----------------------------------------------------------------------------- keyboards
-def home_kb(lang: str) -> M:
-    """Start menu: only the six buttons that matter (About, Reset and Recent were removed; Recent lives inside Stats)."""
+COLOR_BUTTONS = os.getenv("COLOR_BUTTONS", "1").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def B(text: str, *, style: Optional[str] = None, **kw) -> _B:
+    """Inline button. style = 'primary' (blue) / 'success' (green) / 'danger' (red), Bot API 9.4+.
+    Older Telegram apps simply show a normal grey button. Set COLOR_BUTTONS=0 to switch colours off."""
+    if style and COLOR_BUTTONS:
+        kw["api_kwargs"] = {"style": style}
+    return _B(text, **kw)
+
+
+def home_kb(lang: str, bot_username: str = "") -> M:
+    """Start menu: wide stacked buttons. Add-to-group (grey), Play (blue), Help (grey)."""
+    rows = []
+    if bot_username:
+        rows.append([B(t(lang, "btn_group"), url=f"https://t.me/{bot_username}?startgroup=true")])
+    rows.append([B(t(lang, "btn_play"), style="primary", callback_data="go:play")])
+    rows.append([B(t(lang, "btn_help"), callback_data="go:how")])
+    return M(rows)
+
+
+def help_kb(lang: str) -> M:
+    """Help screen = the menu with every other feature."""
     return M([
-        [B(t(lang, "btn_play"), callback_data="go:play")],
+        [B(t(lang, "btn_play"), style="primary", callback_data="go:play")],
         [B(t(lang, "btn_random"), callback_data="go:random"), B(t(lang, "btn_daily"), callback_data="go:daily")],
-        [B(t(lang, "btn_stats"), callback_data="go:stats"), B(t(lang, "btn_how"), callback_data="go:how")],
-        [B(t(lang, "btn_lang"), callback_data="go:lang")],
+        [B(t(lang, "btn_stats"), callback_data="go:stats"), B(t(lang, "btn_lang"), callback_data="go:lang")],
+        [B(t(lang, "btn_back"), callback_data="go:home")],
     ])
 
 
 def back_kb(lang: str, play: bool = False) -> M:
-    rows = [[B(t(lang, "btn_play"), callback_data="go:play")]] if play else []
+    rows = [[B(t(lang, "btn_play"), style="primary", callback_data="go:play")]] if play else []
     rows.append([B(t(lang, "btn_back"), callback_data="go:home")])
     return M(rows)
 
 
 def cancel_kb(lang: str) -> M:
-    return M([[B(t(lang, "btn_cancel"), callback_data="go:cancel")]])
+    return M([[B(t(lang, "btn_cancel"), style="danger", callback_data="go:cancel")]])
 
 
 def home_only_kb(lang: str) -> M:
@@ -92,6 +108,7 @@ def reset_flow(ud: dict) -> None:
 
 async def get_lang(ctx: ContextTypes.DEFAULT_TYPE, update: Update) -> str:
     ud = ctx.user_data
+    ud["name"] = (update.effective_user.first_name or "").strip() or ud.get("name") or "there"
     if "lang" not in ud:
         user = update.effective_user
         default = "ta" if (user.language_code or "").lower().startswith("ta") else "en"
@@ -107,9 +124,14 @@ async def ui_show(ctx, chat_id: int, key: str, caption: str, markup: Optional[M]
     ud["ui_key"] = key
 
 
+def welcome_text(ctx, lang: str) -> str:
+    return t(lang, "welcome", name=esc(ctx.user_data.get("name") or "there"))
+
+
 async def show_home(ctx, chat_id: int, lang: str, prefix: str = "", new: bool = False) -> None:
     reset_flow(ctx.user_data)
-    await ui_show(ctx, chat_id, "welcome", f"{prefix}{t(lang, 'welcome')}\n\n{hrow()}", home_kb(lang), new=new)
+    await ui_show(ctx, chat_id, "welcome", f"{prefix}{welcome_text(ctx, lang)}",
+                  home_kb(lang, getattr(ctx.bot, "username", "") or ""), new=new)
 
 
 # ----------------------------------------------------------------------------- guard (rate limit, one task per user)
@@ -187,17 +209,18 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             await begin_play(ctx, chat_id, lang, "play")
         elif arg == "again":
             await begin_play(ctx, chat_id, lang, "first")
-        elif arg == "how":
+        elif arg in ("how", "help"):
             reset_flow(ud)
-            await ui_show(ctx, chat_id, "help", f"{t(lang, 'how')}\n\n{hrow(2)}", back_kb(lang, play=True))
+            await ui_show(ctx, chat_id, "help", t(lang, "how"), help_kb(lang))
         elif arg == "about":
             reset_flow(ud)
             total = await d.adb.total_games()
-            await ui_show(ctx, chat_id, "about", f"{t(lang, 'about', total=total)}\n\n{hrow(4)}", back_kb(lang, play=True))
+            await ui_show(ctx, chat_id, "about", t(lang, "about", total=total), back_kb(lang, play=True))
         elif arg == "reset":
             await _safe(q.answer(t(lang, "reset_done").replace("<b>", "").replace("</b>", "")))
+            name = ud.get("name")
             ud.clear()
-            ud["lang"] = lang
+            ud["lang"], ud["name"] = lang, name
             await show_home(ctx, chat_id, lang, prefix=f"{t(lang, 'reset_done')}\n\n")
         elif arg == "random":
             a, b = random.sample(RANDOM_NAMES, 2)
@@ -210,9 +233,9 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             await show_recent(ctx, chat_id, lang, q.from_user.id)
         elif arg == "lang":
             reset_flow(ud)
-            kb = M([[B(f"🇬🇧 {smallcaps('English')}", callback_data="lang:en"), B("🇮🇳 தமிழ்", callback_data="lang:ta")],
-                    [B(t(lang, "btn_home"), callback_data="go:home")]])
-            await ui_show(ctx, chat_id, "about", f"{t(lang, 'lang_title')}\n\n{hrow(6)}", kb)
+            kb = M([[B("🇬🇧 English", callback_data="lang:en"), B("🇮🇳 தமிழ்", callback_data="lang:ta")],
+                    [B(t(lang, "btn_back"), callback_data="go:how")]])
+            await ui_show(ctx, chat_id, "about", t(lang, "lang_title"), kb)
     elif action == "lang":
         lang = norm_lang(arg)
         ud["lang"] = lang
@@ -231,7 +254,7 @@ async def begin_play(ctx, chat_id: int, lang: str, key: str) -> None:
     ud = ctx.user_data
     reset_flow(ud)
     ud["state"], ud["state_ts"] = "name1", time.time()
-    await ui_show(ctx, chat_id, key, f"{t(lang, 'ask_first')}\n\n{hrow()}", cancel_kb(lang))
+    await ui_show(ctx, chat_id, key, t(lang, "ask_first"), cancel_kb(lang))
 
 
 # ----------------------------------------------------------------------------- name input
@@ -279,12 +302,12 @@ async def handle_name(ctx, chat_id: int, lang: str, state: str, raw: str) -> Non
         elif len(cn.letters) > flames.MAX_LETTERS:
             err = "err_too_long"
     if err:
-        await ui_show(ctx, chat_id, key, f"{t(lang, err, max=flames.MAX_LETTERS)}\n\n{prompt}\n\n{hrow()}", cancel_kb(lang))
+        await ui_show(ctx, chat_id, key, f"{t(lang, err, max=flames.MAX_LETTERS)}\n\n{prompt}", cancel_kb(lang))
         return
     note = f"\n\n{t(lang, 'note_special')}" if cn.removed_special else ""
     if state == "name1":
         ud["n1"], ud["state"], ud["state_ts"] = cn.display, "name2", time.time()
-        await ui_show(ctx, chat_id, "second", f"{t(lang, 'ask_second', n1=esc(cn.display))}{note}\n\n{hrow()}", cancel_kb(lang))
+        await ui_show(ctx, chat_id, "second", f"{t(lang, 'ask_second', n1=esc(cn.display))}{note}", cancel_kb(lang))
     else:
         await run_game(ctx, chat_id, lang, ud["n1"], cn.display, source="manual")
 
@@ -294,13 +317,12 @@ def result_caption(lang: str, n1: str, n2: str, res: flames.Result, head: str = 
     cat = t(lang, f"cat_{res.letter}")
     same = f"\n{t(lang, 'same_names')}" if res.common * 2 == len(flames.clusters(n1)) + len(flames.clusters(n2)) else ""
     return (
-        f"{head}<code>╔════════════════════╗</code>\n<b>      {t(lang, 'result_title')}</b>\n"
-        f"<code>╚════════════════════╝</code>\n\n"
+        f"{head}<b>{t(lang, 'result_title')}</b>\n\n"
         f"👤 <b>{t(lang, 'lbl_first')}:</b> {esc(n1)}\n👤 <b>{t(lang, 'lbl_second')}:</b> {esc(n2)}\n\n"
         f"{CATEGORIES[res.letter]} <b>{t(lang, 'lbl_rel')}:</b> {cat}\n\n"
         f"{H.heart(res.percent)} <b>{t(lang, 'lbl_compat')}:</b> {res.percent}%\n<code>{H.bar(res.percent / 100, 12)}</code>\n"
         f"🔢 {t(lang, 'lbl_left')}: {res.remaining}{same}\n\n"
-        f"<i>“{t(lang, f'tag_{res.letter}')}”</i>\n\n{hrow(res.percent)}\n<i>{quote(lang)}</i>"
+        f"<i>“{t(lang, f'tag_{res.letter}')}”</i>\n<i>{quote(lang)}</i>"
     )
 
 
@@ -310,7 +332,7 @@ def share_url(lang: str, bot_username: str, n1: str, n2: str, res: flames.Result
 
 
 def result_kb(lang: str, url: str) -> M:
-    return M([[B(t(lang, "btn_again"), callback_data="go:again"), B(t(lang, "btn_share"), url=url)],
+    return M([[B(t(lang, "btn_again"), style="primary", callback_data="go:again"), B(t(lang, "btn_share"), url=url)],
               [B(t(lang, "btn_home"), callback_data="go:home")]])
 
 
@@ -321,7 +343,8 @@ async def run_game(ctx, chat_id: int, lang: str, n1: str, n2: str, source: str =
     wait = d.limiter.game_wait(uid)
     if wait:
         reset_flow(ud)
-        await ui_show(ctx, chat_id, "welcome", f"{t(lang, 'cooldown', s=wait)}\n\n{t(lang, 'welcome')}", home_kb(lang))
+        await ui_show(ctx, chat_id, "welcome", f"{t(lang, 'cooldown', s=wait)}\n\n{welcome_text(ctx, lang)}",
+                       home_kb(lang, getattr(ctx.bot, "username", "") or ""))
         return
     d.limiter.mark_game(uid)
     reset_flow(ud)
@@ -372,13 +395,13 @@ async def show_daily(ctx, chat_id: int, lang: str, uid: int) -> None:
     if done:
         st = await deps(ctx).adb.stats(uid)
         text = (f"{t(lang, 'daily_done', guess=done[0], answer=done[1])}\n\n"
-                f"<b>{esc(a)}</b> 💞 <b>{esc(b)}</b>\n{t(lang, 'daily_streak', n=st['streak'])}\n\n{hrow()}")
+                f"<b>{esc(a)}</b> 💞 <b>{esc(b)}</b>\n{t(lang, 'daily_streak', n=st['streak'])}")
         await ui_show(ctx, chat_id, "daily", text, home_only_kb(lang))
         return
     letters = list("FLAMES")
-    rows = [[B(f"{smallcaps(l)} {CATEGORIES[l]}", callback_data=f"guess:{l}") for l in letters[i:i + 3]] for i in (0, 3)]
+    rows = [[B(f"{l} {CATEGORIES[l]}", callback_data=f"guess:{l}") for l in letters[i:i + 3]] for i in (0, 3)]
     rows.append([B(t(lang, "btn_home"), callback_data="go:home")])
-    await ui_show(ctx, chat_id, "daily", f"{t(lang, 'daily_intro', a=esc(a), b=esc(b))}\n\n{hrow()}", M(rows))
+    await ui_show(ctx, chat_id, "daily", t(lang, "daily_intro", a=esc(a), b=esc(b)), M(rows))
 
 
 async def daily_guess(ctx, chat_id: int, lang: str, uid: int, guess: str) -> None:
@@ -402,28 +425,28 @@ async def daily_guess(ctx, chat_id: int, lang: str, uid: int, guess: str) -> Non
 async def show_stats(ctx, chat_id: int, lang: str, uid: int) -> None:
     reset_flow(ctx.user_data)
     st = await deps(ctx).adb.stats(uid)
-    kb = M([[B(t(lang, "btn_recent"), callback_data="go:recent"), B(t(lang, "btn_delete"), callback_data="del:yes")],
+    kb = M([[B(t(lang, "btn_recent"), callback_data="go:recent"), B(t(lang, "btn_delete"), style="danger", callback_data="del:yes")],
             [B(t(lang, "btn_home"), callback_data="go:home")]])
     if not st["games"]:
-        await ui_show(ctx, chat_id, "stats", f"{t(lang, 'stats_empty')}\n\n{hrow()}", kb)
+        await ui_show(ctx, chat_id, "stats", t(lang, "stats_empty"), kb)
         return
     top = max(st["dist"].values())
     dist = "\n".join(f"{CATEGORIES[l]} {t(lang, 'cat_' + l):<11.11} {H.bar(st['dist'].get(l, 0) / top, 8)} {st['dist'].get(l, 0)}"
                      for l in "FLAMES")
     best = f"{esc(st['best'][0])} + {esc(st['best'][1])} ({st['best'][2]}%)"
     text = t(lang, "stats", games=st["games"], best=best, wins=st["wins"], streak=st["streak"], dist=f"<code>{dist}</code>")
-    await ui_show(ctx, chat_id, "stats", f"{text}\n\n{hrow()}", kb)
+    await ui_show(ctx, chat_id, "stats", text, kb)
 
 
 async def show_recent(ctx, chat_id: int, lang: str, uid: int) -> None:
     reset_flow(ctx.user_data)
     rows = await deps(ctx).adb.recent(uid, 5)
     if not rows:
-        await ui_show(ctx, chat_id, "stats", f"{t(lang, 'recent_empty')}\n\n{hrow()}", back_kb(lang, play=True))
+        await ui_show(ctx, chat_id, "stats", t(lang, "recent_empty"), back_kb(lang, play=True))
         return
     lines = "\n".join(t(lang, "recent_line", emoji=CATEGORIES[l], n1=esc(a), n2=esc(b), cat=t(lang, f"cat_{l}"), pct=p)
                       for a, b, l, p in rows)
-    await ui_show(ctx, chat_id, "stats", f"{t(lang, 'recent_title', lines=lines)}\n\n{hrow()}", back_kb(lang, play=True))
+    await ui_show(ctx, chat_id, "stats", t(lang, "recent_title", lines=lines), back_kb(lang, play=True))
 
 
 async def on_error(update: object, ctx: ContextTypes.DEFAULT_TYPE) -> None:
