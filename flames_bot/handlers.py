@@ -5,7 +5,9 @@ import asyncio
 import functools
 import html
 import logging
+import os
 import random
+import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -139,7 +141,11 @@ def guarded(fn):
                 log.info("User %s blocked the bot", user.id)
             except Exception:
                 log.exception("Handler %s failed", fn.__name__)
-                await _safe(ctx.bot.send_message(chat.id, t(ctx.user_data.get("lang", "en"), "error"), parse_mode="HTML"))
+                msg = t(ctx.user_data.get("lang", "en"), "error")
+                if os.getenv("DEBUG_ERRORS", "").strip().lower() in {"1", "true", "yes", "on"}:   # shows the real cause in chat
+                    err = sys.exc_info()[1]
+                    msg += f"\n\n<code>{esc(type(err).__name__)}: {esc(str(err))[:300]}</code>"
+                await _safe(ctx.bot.send_message(chat.id, msg, parse_mode="HTML"))
     return wrapper
 
 
@@ -172,7 +178,7 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         ud["ui_id"], ud["ui_key"] = mid, None
     action, _, arg = (q.data or "").partition(":")
     if not ((action == "go" and arg == "reset") or action in ("lang", "del")):   # those answer with a toast
-        await q.answer()
+        await _safe(q.answer())
 
     if action == "go":
         if arg == "home" or arg == "cancel":
@@ -189,7 +195,7 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             total = await d.adb.total_games()
             await ui_show(ctx, chat_id, "about", f"{t(lang, 'about', total=total)}\n\n{hrow(4)}", back_kb(lang, play=True))
         elif arg == "reset":
-            await q.answer(t(lang, "reset_done").replace("<b>", "").replace("</b>", ""))
+            await _safe(q.answer(t(lang, "reset_done").replace("<b>", "").replace("</b>", "")))
             ud.clear()
             ud["lang"] = lang
             await show_home(ctx, chat_id, lang, prefix=f"{t(lang, 'reset_done')}\n\n")
@@ -211,13 +217,13 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         lang = norm_lang(arg)
         ud["lang"] = lang
         await d.adb.set_lang(q.from_user.id, lang)
-        await q.answer(t(lang, "lang_set"))
+        await _safe(q.answer(t(lang, "lang_set")))
         await show_home(ctx, chat_id, lang)
     elif action == "guess":
         await daily_guess(ctx, chat_id, lang, q.from_user.id, arg)
     elif action == "del":
         await d.adb.delete_user_data(q.from_user.id)
-        await q.answer(t(lang, "data_deleted"), show_alert=True)
+        await _safe(q.answer(t(lang, "data_deleted"), show_alert=True))
         await show_stats(ctx, chat_id, lang, q.from_user.id)
 
 
