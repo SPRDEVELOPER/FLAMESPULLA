@@ -112,7 +112,7 @@ class Strings(unittest.TestCase):
         self.assertIn("Click on the help button for more info", EN["welcome"])
         for k, v in {"btn_play": "Play FLAMES", "btn_help": "Help", "btn_group": "Add me to your group",
                      "btn_again": "Try Again", "btn_share": "Share Result", "btn_home": "Home"}.items():
-            self.assertEqual(EN[k], v)
+            self.assertEqual(EN[k], v)           # stored as plain text, shown as small caps by t()
         self.assertIn("Enter the First Person Name", EN["ask_first"])
         self.assertIn("Enter the Second Person Name", EN["ask_second"])
         self.assertEqual([EN[f"load_{i}"] for i in range(1, 5)], [
@@ -130,8 +130,10 @@ class Strings(unittest.TestCase):
 
 
 class SmallCaps(unittest.TestCase):
-    def test_smallcaps_helper_still_works_but_buttons_are_plain(self):
-        from flames_bot.strings import smallcaps, t
+    def test_everything_is_small_caps_but_markup_and_placeholders_survive(self):
+        from flames_bot.strings import smallcaps, smallcaps_markup, t
         self.assertEqual(smallcaps("Play FLAMES 1"), "ᴘʟᴀʏ ꜰʟᴀᴍᴇꜱ 1")
-        self.assertEqual(t("en", "btn_home"), "Home")                    # plain-case, like the reference design
-        self.assertEqual(t("ta", "btn_home"), "முகப்பு")
+        self.assertEqual(t("en", "btn_home"), "ʜᴏᴍᴇ")
+        self.assertEqual(t("ta", "btn_home"), "முகப்பு")                  # Tamil has no case: untouched
+        self.assertEqual(smallcaps_markup("<b>Hi {name}</b> &lt;3"), "<b>ʜɪ {name}</b> &lt;3")
+        self.assertIn("<b>Kalvan</b>", t("en", "welcome", name="Kalvan"))   # typed names stay as typed
