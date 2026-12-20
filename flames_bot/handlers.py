@@ -332,8 +332,9 @@ async def run_game(ctx, chat_id: int, lang: str, n1: str, n2: str, source: str =
     start = random.randrange(H.N)
     for i, (key, scene) in enumerate(LOAD_STEPS):
         frac = (i + 1) / len(LOAD_STEPS)
-        cap = (f"{H.heart(start + i)} <b>{t(lang, key)}</b>\n\n<b>{esc(n1)}</b> {H.heart(start + i + 4)} <b>{esc(n2)}</b>\n\n"
-               f"<code>{H.bar(frac, 12)}</code> {int(frac * 100)}%\n\n{H.row(start + i)}")
+        cap = (f"{H.BEAT[i % len(H.BEAT)]} <b>{t(lang, key)}</b>\n\n"
+               f"<b>{esc(n1)}</b>\n{H.closing_in(i, len(LOAD_STEPS))}\n<b>{esc(n2)}</b>\n\n"
+               f"{H.love_bar(frac)} {int(frac * 100)}%\n\n{H.row(start + i)}")
         await ui_show(ctx, chat_id, scene, cap, None)
         await asyncio.sleep(d.cfg.loading_step)
 
