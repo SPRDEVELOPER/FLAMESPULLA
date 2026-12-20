@@ -8,7 +8,7 @@ from typing import Optional
 
 from telegram import Bot, InlineKeyboardMarkup, InputMediaAnimation, InputMediaPhoto
 from telegram.constants import ParseMode
-from telegram.error import BadRequest
+from telegram.error import BadRequest, TelegramError
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,7 +78,14 @@ class Screens:
                 if message_id and ("message to edit not found" in text or "can't be edited" in text or "message_id_invalid" in text):
                     message_id = None
                     continue
-                raise
+                log.warning("Telegram rejected screen %r (%s): showing the text only", key, exc)
+                return await self._degrade(bot, chat_id, message_id, caption, markup)
+            except TelegramError as exc:        # timeouts / network hiccups while uploading the artwork
+                if attempt == 0:
+                    log.warning("Screen %r failed once (%s: %s), retrying", key, type(exc).__name__, exc)
+                    continue
+                log.warning("Screen %r failed again (%s: %s): showing the text only", key, type(exc).__name__, exc)
+                return await self._degrade(bot, chat_id, message_id, caption, markup)
             if msg is True or msg is None:
                 return message_id or 0
             if not file_id or ref is mf.path:
@@ -87,6 +94,14 @@ class Screens:
                     await self.adb.media_set(mf.cache_key, fid)
             return msg.message_id
         raise RuntimeError("could not show screen " + key)
+
+    async def _degrade(self, bot, chat_id, message_id, caption, markup) -> int:
+        """Last resort: keep the menu usable even if the artwork can't be swapped (edit caption + buttons only)."""
+        try:
+            return await self._text_only(bot, chat_id, message_id, caption, markup)
+        except TelegramError:
+            msg = await bot.send_message(chat_id, caption, parse_mode=ParseMode.HTML, reply_markup=markup)
+            return msg.message_id
 
     async def _deliver(self, bot, chat_id, message_id, mf: MediaFile, ref, caption, markup, caption_only):
         kw = dict(parse_mode=ParseMode.HTML, reply_markup=markup)
