@@ -35,8 +35,8 @@ EN: Dict[str, str] = {
     "err_too_long": "✂️ That name is too long. Please keep it under {max} letters.",
     "note_special": "ℹ️ Special characters were removed.",
     # ---- loading
-    "load_1": "💗 Analyzing Names...", "load_2": "💕 Calculating Love Percentage...",
-    "load_3": "❤️ Discovering Your Connection...", "load_4": "✨ Your Result Is Ready!",
+    "load_1": "💌 Reading your names...", "load_2": "💘 Cupid is taking aim...",
+    "load_3": "💞 Matching your hearts...", "load_4": "💖 Your love story is ready!",
     # ---- result
     "result_title": "💕 FLAMES RESULT 💕", "lbl_first": "First Name", "lbl_second": "Second Name",
     "lbl_rel": "Relationship", "lbl_compat": "Compatibility", "lbl_left": "Letters left",
@@ -125,8 +125,8 @@ TA: Dict[str, str] = {
     "err_no_letters": "🙈 இதில் எழுத்துகள் எதுவும் இல்லை. சரியான பெயரை (எழுத்துகள் மட்டும்) டைப் செய்யுங்கள்.",
     "err_too_long": "✂️ பெயர் மிக நீளமாக உள்ளது. {max} எழுத்துகளுக்குள் வைக்கவும்.",
     "note_special": "ℹ️ சிறப்பு குறியீடுகள் நீக்கப்பட்டன.",
-    "load_1": "💗 பெயர்களை ஆராய்கிறது...", "load_2": "💕 காதல் பொருத்தத்தைக் கணக்கிடுகிறது...",
-    "load_3": "❤️ உங்கள் உறவைக் கண்டறிகிறது...", "load_4": "✨ உங்கள் முடிவு தயார்!",
+    "load_1": "💌 உங்கள் பெயர்களைப் படிக்கிறது...", "load_2": "💘 மன்மதன் குறிவைக்கிறான்...",
+    "load_3": "💞 உங்கள் இதயங்களைப் பொருத்துகிறது...", "load_4": "💖 உங்கள் காதல் கதை தயார்!",
     "result_title": "💕 FLAMES முடிவு 💕", "lbl_first": "முதல் பெயர்", "lbl_second": "இரண்டாம் பெயர்",
     "lbl_rel": "உறவு", "lbl_compat": "பொருத்தம்", "lbl_left": "மீதமுள்ள எழுத்துகள்",
     "same_names": "💞 ஒரே பெயர்கள்! எல்லா எழுத்தும் பொருந்தியதால், மொத்த எழுத்துகளும் எண்ணப்பட்டன.",
