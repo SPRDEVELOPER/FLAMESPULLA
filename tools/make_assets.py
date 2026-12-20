@@ -37,7 +37,7 @@ def build_scene(key: str) -> Path:
     bg, fg = art.render_layers(key, SCENE_SIZE, SCENE_SIZE)
     front = None
     if key in ("loading", "calc"):
-        front = fx.orbit_hearts(0.5, 0.52, 0.40, 0.30, count=10, size=30)
+        front = fx.heartbeat(0.5, 0.275, size=62)          # love-theme loader: lub-dub heart, ripples, ring of hearts
     frames = fx.build_frames(bg, fg, specs_for(key), FRAMES, front)
     out = SCENES / f"{key}.mp4"
     ffmpeg = fx.find_ffmpeg()
