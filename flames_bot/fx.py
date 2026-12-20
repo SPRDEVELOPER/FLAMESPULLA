@@ -131,6 +131,36 @@ def orbit_hearts(cx: float, cy: float, rx: float, ry: float, count: int = 10, si
     return overlay
 
 
+def heartbeat(cx: float, cy: float, size: int = 66, beats: int = 4, ring_hearts: int = 8):
+    """A big lub-dub beating heart with ripples, circled by a small ring of colour-cycling hearts (love-theme loader).
+    Periodic in t (an integer number of beats per loop) so the video loops seamlessly."""
+    def overlay(frame: Image.Image, t: float) -> None:
+        k = frame.width / 480.0
+        u = (t * beats) % 1.0
+        beat = 1 + 0.22 * math.exp(-((u - 0.07) / 0.05) ** 2) + 0.13 * math.exp(-((u - 0.27) / 0.05) ** 2)
+        px, py = cx * frame.width, cy * frame.height
+        # two ripples per beat, expanding and fading
+        layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer, "RGBA")
+        for off in (0.0, 0.5):
+            v = (u + off) % 1.0
+            pts = heart_points(px, py, size * k * (0.95 + 1.25 * v))
+            d.line(pts + [pts[0]], fill=(255, 110, 165, int(170 * (1 - v) ** 1.5)), width=max(2, int(4 * k)), joint="curve")
+        frame.alpha_composite(layer)
+        # the ring of small hearts
+        for i in range(ring_hearts):
+            a = 2 * math.pi * (i / ring_hearts + t) - math.pi / 2
+            spr = heart_sprite(tuple(H.color_at(i * H.N / ring_hearts + t * H.N)), max(8, int(20 * k)))
+            frame.alpha_composite(spr, (int(px + math.cos(a) * size * k * 1.45 - spr.width / 2),
+                                        int(py + math.sin(a) * size * k * 0.95 - spr.height / 2)))
+        # the heart itself: red <-> pink with the beat
+        f = min(1.0, (beat - 1) / 0.22)
+        col = tuple(round(a + (b - a) * f) for a, b in zip((240, 70, 110), (255, 40, 80)))
+        spr = heart_sprite(col, max(12, int(size * k * beat)))
+        frame.alpha_composite(spr, (int(px - spr.width / 2), int(py - spr.height / 2)))
+    return overlay
+
+
 def frames_to_gif(frames: List[Image.Image], target, duration_ms: int = 100, colors: int = 160) -> None:
     """Quantise every frame with ONE shared palette (no colour flicker, smaller file) and save an endless GIF."""
     rgb = [f.convert("RGB") for f in frames]
