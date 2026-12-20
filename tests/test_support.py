@@ -107,11 +107,11 @@ class Strings(unittest.TestCase):
         self.assertEqual(len(QUOTES["en"]), len(QUOTES["ta"]))
 
     def test_required_english_texts(self):
-        self.assertIn("LOVE CALCULATOR", EN["welcome"])
-        self.assertIn("F · L · A · M · E · S", EN["welcome"])
-        self.assertIn("Friends", EN["welcome"])
-        for k, v in {"btn_play": "💖 PLAY FLAMES", "btn_how": "📖 HOW TO PLAY", "btn_about": "💌 ABOUT BOT", "btn_reset": "🔄 RESET",
-                     "btn_again": "🔄 TRY AGAIN", "btn_share": "📤 SHARE RESULT", "btn_home": "🏠 HOME"}.items():
+        self.assertIn("FLAMES love calculator", EN["welcome"])
+        self.assertIn("{name}", EN["welcome"])
+        self.assertIn("Click on the help button for more info", EN["welcome"])
+        for k, v in {"btn_play": "Play FLAMES", "btn_help": "Help", "btn_group": "Add me to your group",
+                     "btn_again": "Try Again", "btn_share": "Share Result", "btn_home": "Home"}.items():
             self.assertEqual(EN[k], v)
         self.assertIn("Enter the First Person Name", EN["ask_first"])
         self.assertIn("Enter the Second Person Name", EN["ask_second"])
@@ -130,13 +130,8 @@ class Strings(unittest.TestCase):
 
 
 class SmallCaps(unittest.TestCase):
-    def test_buttons_are_small_caps_text_is_not(self):
+    def test_smallcaps_helper_still_works_but_buttons_are_plain(self):
         from flames_bot.strings import smallcaps, t
         self.assertEqual(smallcaps("Play FLAMES 1"), "ᴘʟᴀʏ ꜰʟᴀᴍᴇꜱ 1")
-        self.assertEqual(t("en", "btn_home"), "🏠 ʜᴏᴍᴇ")
-        self.assertEqual(t("ta", "btn_home"), "🏠 முகப்பு")              # Tamil has no case: untouched
-        self.assertIn("LOVE CALCULATOR", t("en", "welcome"))            # only buttons change, not captions
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual(t("en", "btn_home"), "Home")                    # plain-case, like the reference design
+        self.assertEqual(t("ta", "btn_home"), "முகப்பு")
