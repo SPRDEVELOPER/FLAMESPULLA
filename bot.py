@@ -47,6 +47,7 @@ def main() -> None:
     webserver.start_from_env()   # Render web service: answer health checks on $PORT and keep the free instance awake
     adb = AsyncDB(Database(cfg.db_path))
     app = (Application.builder().token(cfg.token).concurrent_updates(True)
+           .connect_timeout(20).read_timeout(40).write_timeout(40).pool_timeout(20)
            .post_init(post_init).post_shutdown(post_shutdown).build())
     app.bot_data["deps"] = handlers.Deps(cfg, adb, Screens(adb), RateLimiter(), asyncio.Semaphore(2))
 
