@@ -41,3 +41,19 @@ def bar(fraction: float, width: int = 10) -> str:
     fraction = max(0.0, min(1.0, fraction))
     filled = round(fraction * width)
     return "▰" * filled + "▱" * (width - filled)
+
+
+BEAT = ["💓", "💗", "💖", "💘"]
+
+
+def love_bar(fraction: float, width: int = 10) -> str:
+    """Progress made of hearts: filled hearts are red/pink, the rest are white, the leading one beats."""
+    fraction = max(0.0, min(1.0, fraction))
+    filled = round(fraction * width)
+    return "❤️" * filled + "🤍" * (width - filled)
+
+
+def closing_in(step: int, steps: int, gap: int = 5) -> str:
+    """Two hearts drawing closer as the loading progresses: 💗 · · · · 💗  ->  💞 when they meet."""
+    left = max(0, round(gap * (1 - (step + 1) / steps)))
+    return "💞" if left == 0 else "💗" + " ·" * left + " 💗"
