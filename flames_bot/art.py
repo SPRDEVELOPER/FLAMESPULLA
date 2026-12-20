@@ -302,8 +302,8 @@ THEMES: Dict[str, Theme] = {
     "play":     Theme(((255, 205, 226), (230, 190, 255), (178, 160, 250)), (255, 183, 214), (200, 110, 220), "Let's Play!", "", False, 12),
     "first":    Theme(((255, 214, 230), (255, 190, 220), (222, 170, 255)), (255, 188, 214), (255, 110, 160), "1st Name", "", False, 13),
     "second":   Theme(((214, 226, 255), (226, 196, 255), (255, 186, 222)), (206, 190, 255), (150, 120, 240), "2nd Name", "", False, 14),
-    "calc":     Theme(((255, 200, 232), (200, 176, 255), (140, 130, 240)), (255, 170, 214), (255, 100, 160), "Analyzing...", "", True, 15),
-    "loading":  Theme(((224, 190, 255), (180, 160, 250), (130, 120, 235)), (200, 170, 250), (255, 120, 190), "Loading...", "", True, 16),
+    "calc":     Theme(((255, 190, 214), (255, 150, 190), (214, 120, 225)), (255, 150, 190), (236, 50, 95), "Reading Hearts...", "", True, 15),
+    "loading":  Theme(((255, 178, 206), (255, 130, 180), (190, 110, 235)), (255, 130, 180), (236, 50, 95), "Matching Hearts...", "", True, 16),
     "friends":  Theme(((190, 232, 255), (200, 240, 232), (255, 240, 190)), (170, 226, 190), (70, 170, 230), "FRIENDS", "", False, 21),
     "lovers":   Theme(((255, 178, 206), (255, 150, 190), (214, 150, 245)), (255, 140, 180), (230, 40, 90), "LOVERS", "", True, 22),
     "affection": Theme(((255, 220, 204), (255, 196, 214), (240, 190, 250)), (255, 190, 200), (255, 110, 150), "AFFECTION", "", False, 23),
@@ -392,7 +392,7 @@ def _cast(key: str):
     if key == "calc":
         g = girl(expr="open", extras=("bow",), hands=(None, (36, 38)))
         b = boy(expr="open", hands=((-34, 42), None))
-        return [(g, -36), (b, 36)], [], ["magnifier"]
+        return [(g, -36), (b, 36)], [], ["loveletter"]
     if key == "loading":
         return [(girl(expr="closed", hair=(200, 160, 255), extras=("bow", "blush")), -30), (boy(expr="closed", extras=("blush",)), 30)], [], ["ring"]
     if key == "friends":
@@ -457,7 +457,13 @@ def _front_props(img, names, W, H, u, cx, cy, th):
     d = ImageDraw.Draw(img, "RGBA")
     from .fx import heart_points
     for n in names:
-        if n == "magnifier":
+        if n == "loveletter":     # a love letter held between the two of them, sealed with a heart
+            lx, ly, lw, lh = cx, cy + 62 * u, 40 * u, 27 * u
+            d.rounded_rectangle([lx - lw, ly - lh, lx + lw, ly + lh], int(5 * u), fill=(255, 250, 252, 255), outline=(240, 120, 165, 255), width=int(3 * u))
+            d.line([(lx - lw, ly - lh), (lx, ly + 2 * u), (lx + lw, ly - lh)], fill=(240, 120, 165, 255), width=int(3 * u))
+            d.polygon(heart_points(lx, ly + 2 * u, 24 * u), fill=(236, 50, 95, 255))
+            d.ellipse([lx - 9 * u, ly - 8 * u, lx - 3 * u, ly - 3 * u], fill=(255, 255, 255, 170))
+        elif n == "magnifier":
             mx, my = cx + 4 * u, cy + 46 * u
             d.line([(mx + 20 * u, my + 20 * u), (mx + 50 * u, my + 52 * u)], fill=(150, 90, 70, 255), width=int(8 * u))
             d.ellipse([mx - 30 * u, my - 30 * u, mx + 30 * u, my + 30 * u], fill=(255, 255, 255, 70), outline=(250, 190, 90, 255), width=int(6 * u))
