@@ -28,7 +28,7 @@ async def post_init(app: Application) -> None:
         await app.bot.set_my_short_description("💕 FLAMES Love Calculator: are you Friends, Lovers, Affection, Marriage, Enemies or Siblings?")
         await app.bot.set_my_description(
             "💕 FLAMES Love Calculator\n\nEnter two names and discover the magical connection between them! "
-            "Anime-style animated results, daily challenge, English & தமிழ். Tap START ❤️")
+            "Anime-style result cards, daily challenge, English & தமிழ். Tap START ❤️")
     except Exception:
         log.warning("Could not set bot profile texts", exc_info=True)
 
