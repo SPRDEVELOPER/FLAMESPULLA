@@ -1,4 +1,4 @@
-"""All Telegram handlers: the whole experience is one animated message that is edited as the user plays."""
+"""All Telegram handlers: the whole experience is one image-card message that is edited as the user plays."""
 from __future__ import annotations
 
 import asyncio
@@ -28,13 +28,12 @@ from .data import DAILY_PAIRS, RANDOM_NAMES
 from .db import AsyncDB, today
 from .ratelimit import RateLimiter
 from .screens import Screens
-from .strings import CATEGORIES, norm_lang, quote, smallcaps, t
+from .strings import CATEGORIES, norm_lang, quote, t
 
 log = logging.getLogger(__name__)
 STATE_TTL = 15 * 60
 MAX_RAW = 60
-LOAD_STEPS = [("load_1", "calc"), ("load_1", "calc"), ("load_2", "calc"), ("load_2", "calc"),
-              ("load_3", "loading"), ("load_3", "loading"), ("load_4", "loading"), ("load_4", "loading")]
+SPINNER = "🕐🕑🕒🕓🕔🕕🕖🕗"     # a clock hand moves one hour on every loading step
 
 
 @dataclass
@@ -68,10 +67,8 @@ def B(text: str, *, style: Optional[str] = None, **kw) -> _B:
 
 # Colour of every button. 'primary' = blue, 'success' = green, 'danger' = red, None = normal grey. Change freely.
 BTN_STYLE = {
-    "btn_play": "primary", "btn_again": "primary", "btn_help": "success", "btn_random": "success",
-    "btn_daily": "primary", "btn_stats": "primary", "btn_lang": "success", "btn_recent": "success",
-    "btn_share": "success", "btn_cancel": "danger", "btn_delete": "danger",
-    "btn_group": None, "btn_back": None, "btn_home": None, "btn_how": None,
+    "btn_play": "primary", "btn_help": "primary", "btn_again": "primary",
+    "btn_cancel": "danger", "btn_delete": "danger",
 }
 
 
@@ -81,7 +78,7 @@ def K(lang: str, key: str, **kw) -> _B:
 
 
 def home_kb(lang: str, bot_username: str = "") -> M:
-    """Start menu: wide stacked buttons. Add-to-group (grey), Play (blue), Help (grey)."""
+    """Start menu: wide stacked buttons. Add-to-group (grey), Play (blue), Help (blue)."""
     rows = []
     if bot_username:
         rows.append([K(lang, "btn_group", url=f"https://t.me/{bot_username}?startgroup=true")])
@@ -91,11 +88,13 @@ def home_kb(lang: str, bot_username: str = "") -> M:
 
 
 def help_kb(lang: str) -> M:
-    """Help screen = the menu with every other feature."""
+    """Help screen = the menu with every other feature, one wide button per row."""
     return M([
         [K(lang, "btn_play", callback_data="go:play")],
-        [K(lang, "btn_random", callback_data="go:random"), K(lang, "btn_daily", callback_data="go:daily")],
-        [K(lang, "btn_stats", callback_data="go:stats"), K(lang, "btn_lang", callback_data="go:lang")],
+        [K(lang, "btn_random", callback_data="go:random")],
+        [K(lang, "btn_daily", callback_data="go:daily")],
+        [K(lang, "btn_stats", callback_data="go:stats")],
+        [K(lang, "btn_lang", callback_data="go:lang")],
         [K(lang, "btn_back", callback_data="go:home")],
     ])
 
@@ -247,7 +246,8 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             await show_recent(ctx, chat_id, lang, q.from_user.id)
         elif arg == "lang":
             reset_flow(ud)
-            kb = M([[B(f"🇬🇧 {smallcaps('English')}", style="primary", callback_data="lang:en"), B("🇮🇳 தமிழ்", style="success", callback_data="lang:ta")],
+            kb = M([[B("🇬🇧 English", callback_data="lang:en")],
+                    [B("🇮🇳 தமிழ்", callback_data="lang:ta")],
                     [K(lang, "btn_back", callback_data="go:how")]])
             await ui_show(ctx, chat_id, "about", t(lang, "lang_title"), kb)
     elif action == "lang":
@@ -350,6 +350,20 @@ def result_kb(lang: str, url: str) -> M:
               [K(lang, "btn_home", callback_data="go:home")]])
 
 
+def loading_caption(lang: str, n1: str, n2: str, i: int) -> str:
+    """Professional loader: spinner + title, the two names, a progress bar and a 4-stage checklist."""
+    last = len(cards.LOADER_PCTS) - 1
+    pct = cards.LOADER_PCTS[i]
+    stage = min(3, i // 2)
+    head = f"✅ <b>{t(lang, 'load_done')}</b>" if i == last else f"{SPINNER[i % len(SPINNER)]} <b>{t(lang, 'load_title')}…</b>"
+    steps = []
+    for k in range(4):
+        mark = "✅" if (i == last or k < stage) else ("⏳" if k == stage else "▫️")
+        steps.append(f"{mark} {t(lang, f'stage_{k + 1}')}")
+    return (f"{head}\n\n<b>{esc(n1)}</b>  ×  <b>{esc(n2)}</b>\n\n"
+            f"{H.bar(pct / 100, 12)}  <b>{pct}%</b>\n\n" + "\n".join(steps))
+
+
 async def run_game(ctx, chat_id: int, lang: str, n1: str, n2: str, source: str = "manual", head: str = "",
                    on_done=None) -> None:
     d, ud = deps(ctx), ctx.user_data
@@ -366,13 +380,8 @@ async def run_game(ctx, chat_id: int, lang: str, n1: str, n2: str, source: str =
     bot_name = ctx.bot.username or ""
     card_task = asyncio.create_task(_make_card(d, res, n1, n2, bot_name))
 
-    start = random.randrange(H.N)
-    for i, (key, scene) in enumerate(LOAD_STEPS):
-        frac = (i + 1) / len(LOAD_STEPS)
-        cap = (f"{H.BEAT[i % len(H.BEAT)]} <b>{t(lang, key)}</b>\n\n"
-               f"<b>{esc(n1)}</b>\n{H.closing_in(i, len(LOAD_STEPS))}\n<b>{esc(n2)}</b>\n\n"
-               f"{H.love_bar(frac)} {int(frac * 100)}%\n\n{H.row(start + i)}")
-        await ui_show(ctx, chat_id, scene, cap, None)
+    for i in range(len(cards.LOADER_PCTS)):
+        await ui_show(ctx, chat_id, f"loader_{i + 1}", loading_caption(lang, n1, n2, i), None)
         await asyncio.sleep(d.cfg.loading_step)
 
     card = await card_task
@@ -413,7 +422,7 @@ async def show_daily(ctx, chat_id: int, lang: str, uid: int) -> None:
         await ui_show(ctx, chat_id, "daily", text, home_only_kb(lang))
         return
     letters = list("FLAMES")
-    rows = [[B(f"{smallcaps(l)} {CATEGORIES[l]}", callback_data=f"guess:{l}") for l in letters[i:i + 3]] for i in (0, 3)]
+    rows = [[B(f"{l} {CATEGORIES[l]}", callback_data=f"guess:{l}") for l in letters[i:i + 3]] for i in (0, 3)]
     rows.append([K(lang, "btn_home", callback_data="go:home")])
     await ui_show(ctx, chat_id, "daily", t(lang, "daily_intro", a=esc(a), b=esc(b)), M(rows))
 
@@ -439,7 +448,8 @@ async def daily_guess(ctx, chat_id: int, lang: str, uid: int, guess: str) -> Non
 async def show_stats(ctx, chat_id: int, lang: str, uid: int) -> None:
     reset_flow(ctx.user_data)
     st = await deps(ctx).adb.stats(uid)
-    kb = M([[K(lang, "btn_recent", callback_data="go:recent"), K(lang, "btn_delete", callback_data="del:yes")],
+    kb = M([[K(lang, "btn_recent", callback_data="go:recent")],
+            [K(lang, "btn_delete", callback_data="del:yes")],
             [K(lang, "btn_home", callback_data="go:home")]])
     if not st["games"]:
         await ui_show(ctx, chat_id, "stats", t(lang, "stats_empty"), kb)
