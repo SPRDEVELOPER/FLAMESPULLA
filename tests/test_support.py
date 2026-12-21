@@ -112,11 +112,13 @@ class Strings(unittest.TestCase):
         self.assertIn("Click on the help button for more info", EN["welcome"])
         for k, v in {"btn_play": "Play FLAMES", "btn_help": "Help", "btn_group": "Add me to your group",
                      "btn_again": "Try Again", "btn_share": "Share Result", "btn_home": "Home"}.items():
-            self.assertEqual(EN[k], v)           # stored as plain text, shown as small caps by t()
+            self.assertEqual(EN[k], v)           # plain text, shown as is
         self.assertIn("Enter the First Person Name", EN["ask_first"])
         self.assertIn("Enter the Second Person Name", EN["ask_second"])
-        self.assertEqual([EN[f"load_{i}"] for i in range(1, 5)], [
-            "💗 Analyzing Names...", "💕 Calculating Love Percentage...", "❤️ Discovering Your Connection...", "✨ Your Result Is Ready!"])
+        self.assertEqual(EN["load_title"], "Analyzing your names")
+        self.assertEqual([EN[f"stage_{i}"] for i in range(1, 5)],
+                         ["Reading names", "Matching letters", "Counting FLAMES", "Preparing your result card"])
+        self.assertEqual(EN["load_done"], "Your result is ready!")
 
     def test_captions_fit_telegrams_limit(self):
         import re
@@ -129,11 +131,11 @@ class Strings(unittest.TestCase):
 
 
 
-class SmallCaps(unittest.TestCase):
-    def test_everything_is_small_caps_but_markup_and_placeholders_survive(self):
+class PlainText(unittest.TestCase):
+    def test_texts_and_buttons_are_plain_but_the_small_caps_helpers_still_work(self):
         from flames_bot.strings import smallcaps, smallcaps_markup, t
         self.assertEqual(smallcaps("Play FLAMES 1"), "ᴘʟᴀʏ ꜰʟᴀᴍᴇꜱ 1")
-        self.assertEqual(t("en", "btn_home"), "ʜᴏᴍᴇ")
-        self.assertEqual(t("ta", "btn_home"), "முகப்பு")                  # Tamil has no case: untouched
         self.assertEqual(smallcaps_markup("<b>Hi {name}</b> &lt;3"), "<b>ʜɪ {name}</b> &lt;3")
+        self.assertEqual(t("en", "btn_home"), "Home")                       # buttons are normal case now
+        self.assertEqual(t("ta", "btn_home"), "முகப்பு")
         self.assertIn("<b>Kalvan</b>", t("en", "welcome", name="Kalvan"))   # typed names stay as typed
