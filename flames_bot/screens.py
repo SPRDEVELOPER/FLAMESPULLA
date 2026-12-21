@@ -26,9 +26,12 @@ class MediaFile:
     cache_key: str
 
 
-def resolve(key: str, scenes: Path = ROOT / "assets" / "scenes", custom: Path = ROOT / "assets" / "custom") -> Optional[MediaFile]:
-    """assets/custom/<key>.* overrides the bundled assets/scenes/<key>.jpg."""
-    for folder in (custom, scenes):
+ASSETS = ROOT / "assets"
+
+
+def resolve(key: str, scenes: Path = ASSETS, custom: Path = ASSETS / "custom") -> Optional[MediaFile]:
+    """Images are read straight from assets/<key>.jpg (assets/custom/<key>.* wins; assets/scenes/<key>.* is the fallback)."""
+    for folder in (custom, scenes, ASSETS / "scenes"):
         for ext in IMAGE_EXT:
             p = folder / f"{key}{ext}"
             if p.is_file():
@@ -46,7 +49,7 @@ def _file_id(msg) -> Optional[str]:
 
 
 class Screens:
-    def __init__(self, adb, scenes: Path = ROOT / "assets" / "scenes", custom: Path = ROOT / "assets" / "custom") -> None:
+    def __init__(self, adb, scenes: Path = ASSETS, custom: Path = ASSETS / "custom") -> None:
         self.adb, self.scenes, self.custom = adb, scenes, custom
 
     async def show(self, bot: Bot, chat_id: int, message_id: Optional[int], key: str, caption: str,
