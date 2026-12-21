@@ -1,4 +1,4 @@
-"""One-message UI: every screen is a single animated message that is edited in place, with cached file_ids."""
+"""One-message UI: every screen is a single image-card message (photo + caption + inline buttons) edited in place."""
 from __future__ import annotations
 
 import logging
@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from telegram import Bot, InlineKeyboardMarkup, InputMediaAnimation, InputMediaPhoto
+from telegram import Bot, InlineKeyboardMarkup, InputMediaPhoto
 from telegram.constants import ParseMode
 from telegram.error import BadRequest, TelegramError
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
-VIDEO_EXT = (".mp4", ".gif")
-IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")   # static image cards only (no gif / video)
 CAPTION_LIMIT = 1024
 
 
@@ -24,26 +23,21 @@ def clip(text: str) -> str:
 @dataclass(frozen=True)
 class MediaFile:
     path: Path
-    animated: bool
     cache_key: str
 
 
 def resolve(key: str, scenes: Path = ROOT / "assets" / "scenes", custom: Path = ROOT / "assets" / "custom") -> Optional[MediaFile]:
-    """assets/custom/<key>.* overrides the bundled assets/scenes/<key>.mp4."""
+    """assets/custom/<key>.* overrides the bundled assets/scenes/<key>.jpg."""
     for folder in (custom, scenes):
-        for ext in VIDEO_EXT + IMAGE_EXT:
+        for ext in IMAGE_EXT:
             p = folder / f"{key}{ext}"
             if p.is_file():
                 st = p.stat()
-                return MediaFile(p, ext in VIDEO_EXT, f"{key}:{folder.name}:{st.st_size}:{int(st.st_mtime)}")
+                return MediaFile(p, f"{key}:{folder.name}:{st.st_size}:{int(st.st_mtime)}")
     return None
 
 
 def _file_id(msg) -> Optional[str]:
-    if getattr(msg, "animation", None):
-        return msg.animation.file_id
-    if getattr(msg, "video", None):
-        return msg.video.file_id
     if getattr(msg, "photo", None):
         return msg.photo[-1].file_id
     if getattr(msg, "document", None):
@@ -108,24 +102,21 @@ class Screens:
         if message_id and caption_only:
             return await bot.edit_message_caption(chat_id=chat_id, message_id=message_id, caption=caption, **kw)
         if message_id:
-            cls = InputMediaAnimation if mf.animated else InputMediaPhoto
-            media = cls(media=ref, caption=caption, parse_mode=ParseMode.HTML)
+            media = InputMediaPhoto(media=ref, caption=caption, parse_mode=ParseMode.HTML)
             return await bot.edit_message_media(chat_id=chat_id, message_id=message_id, media=media, reply_markup=markup)
-        if mf.animated:
-            return await bot.send_animation(chat_id, animation=ref, caption=caption, **kw)
         return await bot.send_photo(chat_id, photo=ref, caption=caption, **kw)
 
     async def show_bytes(self, bot: Bot, chat_id: int, message_id: Optional[int], data: bytes, filename: str,
                          caption: str, markup: Optional[InlineKeyboardMarkup]) -> int:
-        """Show a freshly generated animation (the result card). Not cached: every card is unique."""
+        """Show a freshly generated image (the result card). Not cached: every card is unique."""
         caption = clip(caption)
         try:
             if message_id:
-                media = InputMediaAnimation(media=data, caption=caption, parse_mode=ParseMode.HTML, filename=filename)
+                media = InputMediaPhoto(media=data, caption=caption, parse_mode=ParseMode.HTML, filename=filename)
                 msg = await bot.edit_message_media(chat_id=chat_id, message_id=message_id, media=media, reply_markup=markup)
             else:
-                msg = await bot.send_animation(chat_id, animation=data, filename=filename, caption=caption,
-                                               parse_mode=ParseMode.HTML, reply_markup=markup)
+                msg = await bot.send_photo(chat_id, photo=data, filename=filename, caption=caption,
+                                           parse_mode=ParseMode.HTML, reply_markup=markup)
         except BadRequest as exc:
             if message_id and any(s in str(exc).lower() for s in ("message to edit not found", "can't be edited")):
                 return await self.show_bytes(bot, chat_id, None, data, filename, caption, markup)
