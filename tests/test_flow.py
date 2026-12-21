@@ -218,10 +218,73 @@ class Flow(unittest.TestCase):
         self.press("go:home")
         self.assertIn("FLAMES love calculator", self.last()["caption"])
 
-    def test_groups_are_redirected_to_private(self):
-        msg = self.start(type_=ChatType.SUPERGROUP)
-        msg.reply_text.assert_awaited()
-        self.assertEqual(self.bot.sent, [])
+    # -- groups: same image card + buttons, names are sent as replies, every member has an own session
+    GID = -1001
+
+    def gupd(self, uid=7, text=None, reply_to=None, data=None, mid=101, args=None):
+        chat = NS(id=self.GID, type=ChatType.SUPERGROUP)
+        q = NS(data=data, message=NS(chat_id=self.GID, message_id=mid), from_user=self.user(uid), answer=AsyncMock()) if data else None
+        msg = NS(text=text, delete=AsyncMock(), reply_text=AsyncMock(),
+                 reply_to_message=NS(message_id=reply_to) if reply_to else None)
+        upd = NS(effective_user=self.user(uid), effective_chat=chat, callback_query=q, effective_message=msg)
+        ctx = NS(bot=self.bot, user_data=self.user_data, application=NS(bot_data=self.bot_data), args=args or [])
+        return upd, ctx, q, msg
+
+    def test_group_start_shows_the_same_card_and_buttons(self):
+        upd, ctx, _, msg = self.gupd()
+        self.run_(handlers.start(upd, ctx))
+        s = self.bot.sent[0]
+        self.assertEqual(s["kind"], "photo")
+        self.assertIn("FLAMES love calculator", s["caption"])
+        self.assertEqual(labels(s["markup"]), ["Play FLAMES", "Help"])          # no "Add me to your group" inside a group
+        msg.reply_text.assert_not_awaited()
+
+    def test_group_game_with_replies_counts_for_the_player_not_the_chat(self):
+        upd, ctx, *_ = self.gupd(); self.run_(handlers.start(upd, ctx))
+        upd, ctx, q, _ = self.gupd(data="go:play", mid=101); self.run_(handlers.on_button(upd, ctx))
+        self.assertIn("Reply to this message", self.last()["caption"])
+        upd, ctx, _, m = self.gupd(text="Surya", reply_to=101); self.run_(handlers.on_text(upd, ctx))
+        m.delete.assert_awaited()
+        self.assertIn("Enter the Second Person Name", self.last()["caption"])
+        upd, ctx, _, _ = self.gupd(text="Priya", reply_to=101); self.run_(handlers.on_text(upd, ctx))
+        final = self.bot.ui[-1]
+        self.assertIn("FLAMES RESULT", final["caption"])
+        self.assertEqual(final["media"].media.input_file_content, CARD[0])
+        self.assertEqual(self.db.recent(7)[0][:3], ("SURYA", "PRIYA", "E"))     # saved for user 7, not for the group id
+        self.assertEqual(self.db.stats(self.GID)["games"], 0)
+
+    def test_normal_group_chat_is_ignored(self):
+        upd, ctx, *_ = self.gupd(); self.run_(handlers.start(upd, ctx))
+        upd, ctx, q, _ = self.gupd(data="go:play"); self.run_(handlers.on_button(upd, ctx))
+        n = len(self.bot.ui)
+        for kw in (dict(text="hello everyone"), dict(text="Surya", reply_to=555)):     # not a reply to the bot screen
+            upd, ctx, _, m = self.gupd(**kw); self.run_(handlers.on_text(upd, ctx))
+            m.delete.assert_not_awaited()
+        self.assertEqual(len(self.bot.ui), n)
+
+    def test_only_the_owner_can_press_a_group_menu(self):
+        upd, ctx, *_ = self.gupd(uid=7); self.run_(handlers.start(upd, ctx))
+        other = {}
+        mine, self.user_data = self.user_data, other
+        upd, ctx, q, _ = self.gupd(uid=8, data="go:play", mid=101); self.run_(handlers.on_button(upd, ctx))
+        self.assertIn("belongs to the person who opened it", str(q.answer.await_args))
+        self.assertNotIn("state", other.get("_sessions", {}).get(self.GID, {}))
+        self.assertIn("FLAMES love calculator", self.last()["caption"])           # menu untouched
+        self.user_data = mine
+
+    def test_flames_command_in_a_group(self):
+        for args, want in ((["Surya", "+", "Priya"], ("SURYA", "PRIYA")), (["Anu", "&", "Raj"], ("ANU", "RAJ")), (["Kavi", "Mani"], ("KAVI", "MANI"))):
+            upd, ctx, *_ = self.gupd(args=args); self.run_(handlers.flames_cmd(upd, ctx))
+            self.assertEqual(self.db.recent(7)[0][:2], want)
+        upd, ctx, *_ = self.gupd(args=[]); self.run_(handlers.flames_cmd(upd, ctx))   # no names: guided flow
+        self.assertIn("Reply to this message", self.last()["caption"])
+        self.assertEqual(len(self.db.recent(7, 10)), 3)
+
+    def test_private_and_group_sessions_do_not_mix(self):
+        self.start(); self.press("go:play")
+        upd, ctx, *_ = self.gupd(); self.run_(handlers.start(upd, ctx))
+        self.assertEqual(self.user_data["state"], "name1")                         # the private game is still waiting
+        self.assertNotIn("state", self.user_data["_sessions"][self.GID])
 
     def test_spam_is_throttled(self):
         deps = self.bot_data["deps"]
