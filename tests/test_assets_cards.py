@@ -11,29 +11,29 @@ from flames_bot.art import THEMES
 from flames_bot.screens import resolve
 
 ROOT = Path(__file__).resolve().parent.parent
-REQUIRED = ["welcome", "play", "first", "second", "calc", "loading", "friends", "lovers", "affection", "marriage",
-            "enemies", "siblings", "about", "help", "daily", "stats"]
+REQUIRED = ["welcome", "play", "first", "second", "friends", "lovers", "affection", "marriage",
+            "enemies", "siblings", "about", "help", "daily", "stats"] + [f"loader_{i}" for i in range(1, 9)]
 
 
 class Assets(unittest.TestCase):
-    def test_every_screen_in_the_spec_has_its_own_animated_artwork(self):
-        self.assertEqual(set(REQUIRED), set(THEMES))
+    def test_every_screen_has_its_own_static_image_card(self):
+        self.assertTrue(set(REQUIRED) - {f"loader_{i}" for i in range(1, 9)} <= set(THEMES))
         for key in REQUIRED:
             mf = resolve(key)
             self.assertIsNotNone(mf, key)
-            self.assertTrue(mf.animated, key)
-            self.assertLess(mf.path.stat().st_size, 1_500_000, key)     # fine for Telegram, fast to upload
+            self.assertEqual(mf.path.suffix, ".jpg", key)
+            self.assertLess(mf.path.stat().st_size, 600_000, key)       # fine for Telegram, fast to upload
         sizes = {resolve(k).path.stat().st_size for k in REQUIRED}
-        self.assertGreater(len(sizes), 12)                              # different artwork per screen
+        self.assertGreater(len(sizes), 18)                              # different artwork per screen / progress step
 
-    def test_videos_are_endless_h264_without_audio(self):
-        if not fx.find_ffmpeg():
-            self.skipTest("ffprobe not available")
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,codec_type,width,height,duration",
-                              "-of", "default=nw=1", str(ROOT / "assets/scenes/lovers.mp4")], capture_output=True, text=True).stdout
-        self.assertIn("codec_name=h264", out)
-        self.assertNotIn("codec_type=audio", out)
-        self.assertIn("duration=6.0", out)
+    def test_no_gif_or_video_assets_left(self):
+        left = [p.name for p in (ROOT / "assets" / "scenes").iterdir() if p.suffix.lower() in (".mp4", ".gif", ".webm")]
+        self.assertEqual(left, [])
+
+    def test_loader_progress_matches_the_images(self):
+        self.assertEqual(len(cards.LOADER_PCTS), 8)
+        self.assertEqual(cards.LOADER_PCTS[-1], 100)
+        self.assertEqual(list(cards.LOADER_PCTS), sorted(cards.LOADER_PCTS))
 
     def test_card_layers_exist_for_each_category(self):
         for letter, key in cards.SCENE.items():
@@ -69,7 +69,8 @@ class ResultCards(unittest.TestCase):
         for letter in "FLAMES":
             data, name = cards.render_card(letter, "Surya", "Priya", 77, "FlamesLoveBot")
             self.assertGreater(len(data), 10_000)
-            self.assertTrue(name.endswith((".mp4", ".gif")))
+            self.assertEqual(name, "flames.jpg")
+            self.assertEqual(data[:2], b"\xff\xd8")                      # a real JPEG, not a video
         data, _ = cards.render_card("L", "பிரியா", "Surya", 90, "bot")        # Tamil: handled without garbled glyphs
         self.assertGreater(len(data), 10_000)
 
