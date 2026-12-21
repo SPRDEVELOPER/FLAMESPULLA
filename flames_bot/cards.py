@@ -1,7 +1,7 @@
-"""Animated result cards: couple artwork + multi-colour hearts + a glass panel with the result."""
+"""Static result cards (JPEG): couple artwork + multi-colour hearts + a glass panel with the result."""
 from __future__ import annotations
 
-import random
+import io
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
@@ -19,6 +19,7 @@ SCENE = {"F": "friends", "L": "lovers", "A": "affection", "M": "marriage", "E": 
 EN_NAME = {"F": "Friends", "L": "Lovers", "A": "Affection", "M": "Marriage", "E": "Enemies", "S": "Siblings"}
 ACCENT = {"F": (60, 150, 225), "L": (225, 35, 95), "A": (245, 85, 140), "M": (200, 140, 30), "E": (125, 65, 195), "S": (70, 160, 80)}
 CARD_W, CARD_H = 540, 676
+LOADER_PCTS = (13, 25, 38, 50, 63, 75, 88, 100)   # progress shown by the 8 loading images / captions
 
 
 def card_safe(name: str) -> bool:
@@ -98,26 +99,27 @@ def _panel(top: Image.Image, letter: str, n1: str, n2: str, pct: int, bot: str) 
            fill=mix(acc, (90, 60, 120), 0.4), anchor="mm")
 
 
-def build_frames(letter: str, n1: str, n2: str, pct: int, bot: str, n_frames: int):
+def build_card(letter: str, n1: str, n2: str, pct: int, bot: str) -> Image.Image:
+    """One still frame: background + multi-colour hearts (behind) + characters and result panel."""
     bg, fg = _layers(letter)
     top = fg.copy()
     _panel(top, letter, n1, n2, pct, bot)
-    specs = fx.default_hearts(seed=ord(letter) * 7, count=15)
-    return fx.build_frames(bg, top, specs, n_frames)
+    specs = fx.default_hearts(seed=ord(letter) * 7, count=12)
+    return fx.build_frames(bg, top, specs, 1)[0]
 
 
 _cache: "OrderedDict[tuple, Tuple[bytes, str]]" = OrderedDict()
 
 
 def render_card(letter: str, n1: str, n2: str, pct: int, bot: str = "") -> Tuple[bytes, str]:
-    """Blocking (run it in a thread). Returns (video-or-gif bytes, filename); cached for repeat requests."""
+    """Blocking (run it in a thread). Returns (JPEG bytes, filename); cached for repeat requests."""
     key = (letter, n1, n2, pct, bot)
     if key in _cache:
         _cache.move_to_end(key)
         return _cache[key]
-    ffmpeg = fx.find_ffmpeg()
-    frames = build_frames(letter, n1, n2, pct, bot, 100 if ffmpeg else 48)
-    out = fx.encode_animation(frames, 20 if ffmpeg else 10, ffmpeg)
+    buf = io.BytesIO()
+    build_card(letter, n1, n2, pct, bot).convert("RGB").save(buf, format="JPEG", quality=93, optimize=True)
+    out = (buf.getvalue(), "flames.jpg")
     _cache[key] = out
     while len(_cache) > 48:
         _cache.popitem(last=False)
