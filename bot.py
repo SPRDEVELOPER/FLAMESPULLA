@@ -5,7 +5,7 @@ import asyncio
 import logging
 
 from dotenv import load_dotenv
-from telegram import BotCommand, BotCommandScopeAllPrivateChats
+from telegram import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
 load_dotenv()
@@ -24,7 +24,9 @@ async def post_init(app: Application) -> None:
     me = await app.bot.get_me()
     log.info("Started as @%s", me.username)
     try:
-        await app.bot.set_my_commands([BotCommand("start", "💖 Open FLAMES Love Calculator")], scope=BotCommandScopeAllPrivateChats())
+        cmds = [BotCommand("start", "💖 Open FLAMES Love Calculator"), BotCommand("flames", "💕 /flames Name1 + Name2")]
+        await app.bot.set_my_commands(cmds, scope=BotCommandScopeAllPrivateChats())
+        await app.bot.set_my_commands(cmds, scope=BotCommandScopeAllGroupChats())
         await app.bot.set_my_short_description("💕 FLAMES Love Calculator: are you Friends, Lovers, Affection, Marriage, Enemies or Siblings?")
         await app.bot.set_my_description(
             "💕 FLAMES Love Calculator\n\nEnter two names and discover the magical connection between them! "
@@ -52,9 +54,10 @@ def main() -> None:
     app.bot_data["deps"] = handlers.Deps(cfg, adb, Screens(adb), RateLimiter(), asyncio.Semaphore(2))
 
     private = filters.ChatType.PRIVATE
-    app.add_handler(CommandHandler("start", handlers.start))
+    app.add_handler(CommandHandler("start", handlers.start))            # private chats AND groups
+    app.add_handler(CommandHandler("flames", handlers.flames_cmd))
     app.add_handler(CallbackQueryHandler(handlers.on_button, pattern=r"^(go|lang|guess|del):"))
-    app.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, handlers.on_text))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handlers.on_text))   # groups: only replies to the bot screen are used
     app.add_handler(MessageHandler(private & ~filters.TEXT & ~filters.COMMAND & ~filters.StatusUpdate.ALL, handlers.on_other))
     app.add_error_handler(handlers.on_error)
     app.run_polling(allowed_updates=["message", "callback_query"], drop_pending_updates=True)
