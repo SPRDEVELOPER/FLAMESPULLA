@@ -33,8 +33,9 @@ EN: Dict[str, str] = {
     "err_too_long": "✂️ That name is too long. Please keep it under {max} letters.",
     "note_special": "ℹ️ Special characters were removed.",
     # ---- loading
-    "load_1": "💌 Reading your names...", "load_2": "💘 Cupid is taking aim...",
-    "load_3": "💞 Matching your hearts...", "load_4": "💖 Your love story is ready!",
+    "load_title": "Analyzing your names", "load_done": "Your result is ready!",
+    "stage_1": "Reading names", "stage_2": "Matching letters",
+    "stage_3": "Counting FLAMES", "stage_4": "Preparing your result card",
     # ---- result
     "result_title": "💕 FLAMES RESULT 💕", "lbl_first": "First Name", "lbl_second": "Second Name",
     "lbl_rel": "Relationship", "lbl_compat": "Compatibility", "lbl_left": "Letters left",
@@ -64,7 +65,7 @@ EN: Dict[str, str] = {
         "A cute little game based on the classic FLAMES trick we all played at school. "
         "Enter two names and discover their playful connection ✨\n\n"
         "🎮 Games played so far: <b>{total}</b>\n"
-        "🎞 Animated anime-style art\n"
+        "🖼 Anime-style image cards\n"
         "🌐 English &amp; தமிழ்\n"
         "⚠️ Just for fun, not a real prediction!"
     ),
@@ -120,8 +121,9 @@ TA: Dict[str, str] = {
     "err_no_letters": "🙈 இதில் எழுத்துகள் எதுவும் இல்லை. சரியான பெயரை (எழுத்துகள் மட்டும்) டைப் செய்யுங்கள்.",
     "err_too_long": "✂️ பெயர் மிக நீளமாக உள்ளது. {max} எழுத்துகளுக்குள் வைக்கவும்.",
     "note_special": "ℹ️ சிறப்பு குறியீடுகள் நீக்கப்பட்டன.",
-    "load_1": "💌 உங்கள் பெயர்களைப் படிக்கிறது...", "load_2": "💘 மன்மதன் குறிவைக்கிறான்...",
-    "load_3": "💞 உங்கள் இதயங்களைப் பொருத்துகிறது...", "load_4": "💖 உங்கள் காதல் கதை தயார்!",
+    "load_title": "உங்கள் பெயர்களை ஆராய்கிறது", "load_done": "உங்கள் முடிவு தயார்!",
+    "stage_1": "பெயர்களைப் படிக்கிறது", "stage_2": "எழுத்துகளைப் பொருத்துகிறது",
+    "stage_3": "FLAMES எண்ணுகிறது", "stage_4": "முடிவு கார்டைத் தயாரிக்கிறது",
     "result_title": "💕 FLAMES முடிவு 💕", "lbl_first": "முதல் பெயர்", "lbl_second": "இரண்டாம் பெயர்",
     "lbl_rel": "உறவு", "lbl_compat": "பொருத்தம்", "lbl_left": "மீதமுள்ள எழுத்துகள்",
     "same_names": "💞 ஒரே பெயர்கள்! எல்லா எழுத்தும் பொருந்தியதால், மொத்த எழுத்துகளும் எண்ணப்பட்டன.",
@@ -148,7 +150,7 @@ TA: Dict[str, str] = {
         "பள்ளியில் நாம் அனைவரும் விளையாடிய FLAMES விளையாட்டை அடிப்படையாகக் கொண்ட சிறிய அழகான விளையாட்டு. "
         "இரண்டு பெயர்களை உள்ளிட்டு அவர்களின் விளையாட்டுத்தனமான பந்தத்தைக் கண்டறியுங்கள் ✨\n\n"
         "🎮 இதுவரை விளையாடியவை: <b>{total}</b>\n"
-        "🎞 அனிமேஷன் அனிமே பாணி படங்கள்\n"
+        "🖼 அனிமே பாணி பட கார்டுகள்\n"
         "🌐 English &amp; தமிழ்\n"
         "⚠️ இது வேடிக்கைக்காக மட்டுமே, உண்மையான கணிப்பு அல்ல!"
     ),
@@ -233,9 +235,8 @@ def norm_lang(lang: str | None) -> str:
 
 def t(lang: str, key: str, **kw) -> str:
     text = TABLE[norm_lang(lang)].get(key) or EN[key]
-    text = smallcaps_markup(text)            # every text and button is small caps; typed names are inserted as typed
     return text.format(**kw) if kw else text
 
 
 def quote(lang: str, rng: random.Random | None = None) -> str:
-    return smallcaps((rng or random).choice(QUOTES[norm_lang(lang)]))
+    return (rng or random).choice(QUOTES[norm_lang(lang)])
