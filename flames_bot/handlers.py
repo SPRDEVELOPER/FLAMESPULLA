@@ -1,4 +1,5 @@
-"""All Telegram handlers: the whole experience is one image-card message that is edited as the user plays."""
+"""All Telegram handlers: the whole experience is one image-card message that is edited as the user plays.
+Works in private chats AND in groups (in groups every user has an own session per chat and owns the menu he opened)."""
 from __future__ import annotations
 
 import asyncio
@@ -7,9 +8,11 @@ import html
 import logging
 import os
 import random
+import re
 import sys
 import time
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote as urlquote
@@ -43,6 +46,7 @@ class Deps:
     screens: Screens
     limiter: RateLimiter
     card_sem: asyncio.Semaphore
+    owners: "OrderedDict[tuple, int]" = field(default_factory=OrderedDict)   # (chat_id, message_id) -> user who opened that group menu
 
 
 def deps(ctx: ContextTypes.DEFAULT_TYPE) -> Deps:
@@ -51,6 +55,45 @@ def deps(ctx: ContextTypes.DEFAULT_TYPE) -> Deps:
 
 def esc(s: str) -> str:
     return html.escape(s, quote=False)
+
+
+# ----------------------------------------------------------------------------- private / group sessions
+class _Ctx:
+    """Same as the PTB context, but `user_data` is the session of this user in THIS group (so a user can play in
+    several chats at once without mixing up screens, names and states)."""
+
+    def __init__(self, base, session: dict) -> None:
+        self._base, self.user_data = base, session
+
+    def __getattr__(self, name):
+        return getattr(self._base, name)
+
+
+def is_private(chat) -> bool:
+    return chat is not None and chat.type == ChatType.PRIVATE
+
+
+def scoped(ctx, chat):
+    if chat is None or is_private(chat):
+        return ctx
+    sessions = ctx.user_data.setdefault("_sessions", {})
+    return _Ctx(ctx, sessions.setdefault(chat.id, {"group": True}))
+
+
+def in_group(ctx) -> bool:
+    return bool(ctx.user_data.get("group"))
+
+
+def claim(ctx, chat_id: int, mid: int) -> None:
+    """Remember who opened a group menu, so other members can't press its buttons."""
+    uid = ctx.user_data.get("uid")
+    if chat_id > 0 or not mid or uid is None:
+        return
+    owners = deps(ctx).owners
+    owners[(chat_id, mid)] = uid
+    owners.move_to_end((chat_id, mid))
+    while len(owners) > 5000:
+        owners.popitem(last=False)
 
 
 # ----------------------------------------------------------------------------- keyboards
@@ -122,6 +165,7 @@ def reset_flow(ud: dict) -> None:
 async def get_lang(ctx: ContextTypes.DEFAULT_TYPE, update: Update) -> str:
     ud = ctx.user_data
     ud["name"] = (update.effective_user.first_name or "").strip() or ud.get("name") or "there"
+    ud["uid"] = update.effective_user.id
     if "lang" not in ud:
         user = update.effective_user
         default = "ta" if (user.language_code or "").lower().startswith("ta") else "en"
@@ -135,16 +179,20 @@ async def ui_show(ctx, chat_id: int, key: str, caption: str, markup: Optional[M]
     same = (not new) and ud.get("ui_key") == key
     ud["ui_id"] = await deps(ctx).screens.show(ctx.bot, chat_id, mid, key, caption, markup, same_media=same)
     ud["ui_key"] = key
+    claim(ctx, chat_id, ud["ui_id"])
 
 
 def welcome_text(ctx, lang: str) -> str:
     return t(lang, "welcome", name=esc(ctx.user_data.get("name") or "there"))
 
 
+def home_markup(ctx, lang: str) -> M:
+    return home_kb(lang, "" if in_group(ctx) else (getattr(ctx.bot, "username", "") or ""))
+
+
 async def show_home(ctx, chat_id: int, lang: str, prefix: str = "", new: bool = False) -> None:
     reset_flow(ctx.user_data)
-    await ui_show(ctx, chat_id, "welcome", f"{prefix}{welcome_text(ctx, lang)}",
-                  home_kb(lang, getattr(ctx.bot, "username", "") or ""), new=new)
+    await ui_show(ctx, chat_id, "welcome", f"{prefix}{welcome_text(ctx, lang)}", home_markup(ctx, lang), new=new)
 
 
 # ----------------------------------------------------------------------------- guard (rate limit, one task per user)
@@ -154,6 +202,7 @@ def guarded(fn):
         user, chat = update.effective_user, update.effective_chat
         if user is None or chat is None:
             return
+        ctx = scoped(ctx, chat)
         d = deps(ctx)
         ok, muted = d.limiter.check(user.id)
         lang = ctx.user_data.get("lang", "en")
@@ -196,11 +245,40 @@ async def _safe(coro) -> None:
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     chat = update.effective_chat
     lang = await get_lang(ctx, update)
-    if chat.type != ChatType.PRIVATE:
-        kb = M([[B(t(lang, "open_private"), url=f"https://t.me/{ctx.bot.username}?start=hello")]])
-        await update.effective_message.reply_text(t(lang, "private_only"), parse_mode="HTML", reply_markup=kb)
+    await show_home(ctx, chat.id, lang, new=True)     # same image card + buttons in private chats and groups
+
+
+@guarded
+async def flames_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    """/flames Surya + Priya  (also: "Surya & Priya", "Surya, Priya", "Surya Priya"). Without names: starts the guided flow."""
+    chat = update.effective_chat
+    lang = await get_lang(ctx, update)
+    pair = split_pair(" ".join(getattr(ctx, "args", None) or []))
+    if pair:
+        names, err = [], None
+        for raw in pair:
+            cn, err = check_name(raw)
+            if err:
+                break
+            names.append(cn.display)
+        if not err:
+            await run_game(ctx, chat.id, lang, names[0], names[1], source="manual")
+            return
+        await begin_play(ctx, chat.id, lang, "play", prefix=f"{t(lang, err, max=flames.MAX_LETTERS)}\n\n", new=True)
         return
-    await show_home(ctx, chat.id, lang, new=True)
+    await begin_play(ctx, chat.id, lang, "play", new=True)
+
+
+_SEP = re.compile(r"\s*(?:\+|&|,|×|\bx\b|\band\b|❤️?|💕|💗|💞)\s*", re.I)
+
+
+def split_pair(text: str):
+    text = (text or "").strip()
+    parts = [p.strip() for p in _SEP.split(text) if p and p.strip()]
+    if len(parts) == 2:
+        return parts
+    words = text.split()
+    return words if len(words) == 2 else None
 
 
 @guarded
@@ -209,6 +287,13 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id, mid = q.message.chat_id, q.message.message_id
     lang = await get_lang(ctx, update)
     ud, d = ctx.user_data, deps(ctx)
+    if chat_id < 0:                     # group: only the person who opened this menu can use its buttons
+        owner = d.owners.get((chat_id, mid))
+        if owner is not None and owner != q.from_user.id:
+            await _safe(q.answer(t(lang, "not_yours")))
+            return
+        if owner is None:
+            claim(ctx, chat_id, mid)
     if ud.get("ui_id") != mid:          # a button on an older message: adopt it as the live screen
         ud["ui_id"], ud["ui_key"] = mid, None
     action, _, arg = (q.data or "").partition(":")
@@ -224,7 +309,8 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             await begin_play(ctx, chat_id, lang, "first")
         elif arg in ("how", "help"):
             reset_flow(ud)
-            await ui_show(ctx, chat_id, "help", t(lang, "how"), help_kb(lang))
+            note = f"\n\n{t(lang, 'how_group')}" if in_group(ctx) else ""
+            await ui_show(ctx, chat_id, "help", t(lang, "how") + note, help_kb(lang))
         elif arg == "about":
             reset_flow(ud)
             total = await d.adb.total_games()
@@ -264,16 +350,37 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await show_stats(ctx, chat_id, lang, q.from_user.id)
 
 
-async def begin_play(ctx, chat_id: int, lang: str, key: str) -> None:
+def ask_text(ctx, lang: str, state: str, n1: str = "") -> str:
+    key = ("ask_first" if state == "name1" else "ask_second") + ("_g" if in_group(ctx) else "")
+    return t(lang, key, n1=n1)
+
+
+async def begin_play(ctx, chat_id: int, lang: str, key: str, prefix: str = "", new: bool = False) -> None:
     ud = ctx.user_data
     reset_flow(ud)
     ud["state"], ud["state_ts"] = "name1", time.time()
-    await ui_show(ctx, chat_id, key, t(lang, "ask_first"), cancel_kb(lang))
+    await ui_show(ctx, chat_id, key, f"{prefix}{ask_text(ctx, lang, 'name1')}", cancel_kb(lang), new=new)
 
 
 # ----------------------------------------------------------------------------- name input
-@guarded
+def _is_flow_reply(update: Update, ctx) -> bool:
+    """In a group: is this message a reply to the bot screen this user is typing a name for? (everything else is ignored)"""
+    chat, msg = update.effective_chat, update.effective_message
+    if chat is None or msg is None or is_private(chat):
+        return True
+    sess = ctx.user_data.get("_sessions", {}).get(chat.id)
+    rep = getattr(msg, "reply_to_message", None)
+    return bool(sess and rep and sess.get("state") in ("name1", "name2") and rep.message_id == sess.get("ui_id"))
+
+
 async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+    if not _is_flow_reply(update, ctx):
+        return                                     # normal group chat: never touch it (and never rate-limit it)
+    await _on_text(update, ctx)
+
+
+@guarded
+async def _on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     await _incoming(update, ctx, update.effective_message.text or "")
 
 
@@ -298,30 +405,33 @@ async def _incoming(update: Update, ctx, text: str) -> None:
         await _safe(msg.delete())   # keep the chat clean: only the animated screen stays
 
 
+def check_name(raw: str):
+    """-> (cleaned name or None, error key or None)."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None, "err_empty"
+    if len(raw) > MAX_RAW:
+        return None, "err_too_long"
+    cn = flames.clean_name(raw)
+    if cn is None:
+        return None, "err_no_letters"
+    if len(cn.letters) > flames.MAX_LETTERS:
+        return None, "err_too_long"
+    return cn, None
+
+
 async def handle_name(ctx, chat_id: int, lang: str, state: str, raw: str) -> None:
     ud = ctx.user_data
-    raw = (raw or "").strip()
-    prompt = t(lang, "ask_first") if state == "name1" else t(lang, "ask_second", n1=esc(ud.get("n1", "")))
+    prompt = ask_text(ctx, lang, state, esc(ud.get("n1", "")))
     key = ud.get("ui_key") or ("play" if state == "name1" else "second")
-    err = None
-    cn = None
-    if not raw:
-        err = "err_empty"
-    elif len(raw) > MAX_RAW:
-        err = "err_too_long"
-    else:
-        cn = flames.clean_name(raw)
-        if cn is None:
-            err = "err_no_letters"
-        elif len(cn.letters) > flames.MAX_LETTERS:
-            err = "err_too_long"
+    cn, err = check_name(raw)
     if err:
         await ui_show(ctx, chat_id, key, f"{t(lang, err, max=flames.MAX_LETTERS)}\n\n{prompt}", cancel_kb(lang))
         return
     note = f"\n\n{t(lang, 'note_special')}" if cn.removed_special else ""
     if state == "name1":
         ud["n1"], ud["state"], ud["state_ts"] = cn.display, "name2", time.time()
-        await ui_show(ctx, chat_id, "second", f"{t(lang, 'ask_second', n1=esc(cn.display))}{note}", cancel_kb(lang))
+        await ui_show(ctx, chat_id, "second", f"{ask_text(ctx, lang, 'name2', esc(cn.display))}{note}", cancel_kb(lang))
     else:
         await run_game(ctx, chat_id, lang, ud["n1"], cn.display, source="manual")
 
@@ -367,12 +477,12 @@ def loading_caption(lang: str, n1: str, n2: str, i: int) -> str:
 async def run_game(ctx, chat_id: int, lang: str, n1: str, n2: str, source: str = "manual", head: str = "",
                    on_done=None) -> None:
     d, ud = deps(ctx), ctx.user_data
-    uid = chat_id  # the game only runs in private chats, where chat id == user id
+    uid = ud.get("uid", chat_id)   # the player (in a private chat this equals the chat id)
     wait = d.limiter.game_wait(uid)
     if wait:
         reset_flow(ud)
         await ui_show(ctx, chat_id, "welcome", f"{t(lang, 'cooldown', s=wait)}\n\n{welcome_text(ctx, lang)}",
-                       home_kb(lang, getattr(ctx.bot, "username", "") or ""))
+                       home_markup(ctx, lang))
         return
     d.limiter.mark_game(uid)
     reset_flow(ud)
